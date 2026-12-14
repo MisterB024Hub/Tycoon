@@ -60,10 +60,6 @@ Bei Widersprüchen gelten `CLAUDE.md` und `docs/KONZEPT.md`; dieses Dokument erk
 - **Asteroid nur optisch ohne Bonus:** nicht gewählt.
 
 ## 5. Offene Vorschläge (warten auf Freigabe)
-- **Schiffe arbeiten durchgehend:** Statt an der Basis zu warten, lasern Schiffe einen Block in 2–3
-  Riss-Stufen, bis er „bezahlt“ ist, dann Abtransport. Klicks nehmen keine Blöcke, an denen ein Schiff
-  arbeitet. Hintergrund: Am Anfang wird nur etwa alle 10 s ein Block fällig (Asteroid 2: 4.500 Credits,
-  ~300 Blöcke, 1,5 Credits/s), deshalb parken Schiffe lange. Nutzer sagte „noch nicht“.
 - **Prestige-Anzeige:** „Bonus auf alles“ zeigt den aktuellen Bonus, „Bei Prestige jetzt“ den
   Staub-Gewinn – missverständlich. Vorschlag: „Bonus jetzt“, „Staub bei Prestige“, „Bonus danach“.
 - **Aufschlüsselung des Gesamt-Multiplikators** im Statistik-Tab: angeboten, nicht beantwortet.
@@ -80,8 +76,9 @@ Bei Widersprüchen gelten `CLAUDE.md` und `docs/KONZEPT.md`; dieses Dokument erk
   Nachdenken. Vor jeder Balancing-Änderung laufen lassen.
 
 ## 7. Stand und nächster Schritt
-- Spiel: Version 6 + Umzug (Version 7, nur Dateiaufteilung). Alle 10 Browser-Tests bestanden.
-- Nächster Schritt laut Konzept: **Punkt 1 „Schiffe arbeiten durchgehend“** – vorher beim Nutzer die
+- Spiel: Version 9. Version 8 = Punkt 1 „Schiffe arbeiten durchgehend“ (erledigt, siehe `CHANGELOG.md`),
+  Version 9 = Versionsanzeige im Statistik-Tab. Jeder Commit ist eine neue Version (Regel in `CLAUDE.md`).
+- Nächster Schritt laut Konzept: **Punkt 2 „Prestige-Anzeige“** – vorher beim Nutzer die
   Freigabe einholen (siehe Abschnitt 5).
 
 ---
