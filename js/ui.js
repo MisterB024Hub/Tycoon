@@ -1,0 +1,730 @@
+{
+const C = Core;
+const $ = id => document.getElementById(id);
+const KEY = 'sternenschmiede-save-v1';
+let S;
+const f = n => C.fmt(n, S.opt.notation);
+// Bonus-Anzeige: bis 999 % als Prozent, darüber als Faktor (×12,3)
+const pct = p => p < 1000 ? '+' + f(p) + '%' : '×' + f(1 + p / 100);
+
+// ---------- Speichern / Laden ----------
+function save() { try { localStorage.setItem(KEY, C.serialize(S)); } catch (e) {} }
+function load() {
+  try {
+    const raw = localStorage.getItem(KEY);
+    if (raw) { S = C.deserialize(raw); return true; }
+  } catch (e) {}
+  S = C.newState();
+  return false;
+}
+function encode(s) { return btoa(unescape(encodeURIComponent(C.serialize(s)))); }
+function decode(code) { return C.deserialize(decodeURIComponent(escape(atob(code.trim())))); }
+
+// ---------- Icons ----------
+const ICONS = [
+  '<circle cx="20" cy="20" r="7" fill="#e0956a"/><path d="M6 20h7M27 20h7M20 6v7M20 27v7" stroke="#62e3d8" stroke-width="3" stroke-linecap="round"/>',
+  '<path d="M20 5 30 30H10Z" fill="#e0956a"/><path d="M20 30v6" stroke="#62e3d8" stroke-width="4" stroke-linecap="round"/><path d="M14 20h12" stroke="#7d3d1f" stroke-width="2"/>',
+  '<rect x="8" y="16" width="24" height="17" rx="2" fill="#e0956a"/><rect x="24" y="7" width="5" height="10" fill="#a5572f"/><circle cx="20" cy="25" r="4" fill="#ffd166"/>',
+  '<path d="M5 22 14 13h16l6 9-6 6H14Z" fill="#e0956a"/><circle cx="18" cy="20" r="2.5" fill="#62e3d8"/><circle cx="25" cy="20" r="2.5" fill="#62e3d8"/><path d="M5 22H1" stroke="#ffd166" stroke-width="3"/>',
+  '<circle cx="20" cy="20" r="13" fill="none" stroke="#e0956a" stroke-width="5"/><circle cx="20" cy="20" r="5" fill="#ffd166"/>',
+  '<path d="M6 30a14 14 0 0 1 28 0Z" fill="#e0956a"/><rect x="4" y="30" width="32" height="4" rx="2" fill="#a5572f"/><path d="M20 16V7" stroke="#62e3d8" stroke-width="2"/><circle cx="20" cy="6" r="2" fill="#62e3d8"/>',
+  '<ellipse cx="20" cy="20" rx="16" ry="6" fill="none" stroke="#e0956a" stroke-width="3"/><path d="M14 20l6-8 6 8-6 4z" fill="#62e3d8"/>',
+  '<circle cx="20" cy="20" r="7" fill="#ffd166"/><g fill="#e0956a"><rect x="17" y="1" width="6" height="8"/><rect x="17" y="31" width="6" height="8"/><rect x="1" y="17" width="8" height="6"/><rect x="31" y="17" width="8" height="6"/></g>',
+  '<path d="M20 3l4.5 11.5L36 16l-9 7.5L30 36l-10-6.5L10 36l3-12.5L4 16l11.5-1.5Z" fill="#ffd166"/><circle cx="20" cy="20" r="4" fill="#e0956a"/>',
+  '<path d="M10 5h20L20 20 30 35H10L20 20Z" fill="#62e3d8"/><path d="M10 5h20M10 35h20" stroke="#e0956a" stroke-width="3" stroke-linecap="round"/>',
+];
+const icon = i => `<svg viewBox="0 0 40 40" aria-hidden="true">${ICONS[i]}</svg>`;
+
+// ---------- Sterne ----------
+{
+  let h = '';
+  for (let i = 0; i < 90; i++) {
+    const x = Math.random() * 400, y = Math.random() * 330, r = Math.random() < .1 ? 1.4 : Math.random() * .8 + .3;
+    h += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r.toFixed(2)}" fill="#fff" opacity="${(Math.random() * .6 + .25).toFixed(2)}"/>`;
+  }
+  $('stars').innerHTML = h;
+}
+
+// ---------- Toasts & Dialoge ----------
+function toast(html) {
+  const t = document.createElement('div');
+  t.className = 'toast';
+  t.innerHTML = html;
+  $('toasts').appendChild(t);
+  while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
+  setTimeout(() => t.remove(), 4200);
+}
+function esc(x) { return String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function dialog(title, text, buttons) {
+  $('mtitle').textContent = title;
+  $('mtext').textContent = text;
+  const box = $('mbtns');
+  box.innerHTML = '';
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'btn' + (b.pri ? ' pri' : '');
+    el.textContent = b.label;
+    el.onclick = () => { $('modal').classList.remove('on'); b.run && b.run(); };
+    box.appendChild(el);
+  });
+  $('modal').classList.add('on');
+  box.lastChild.focus();
+}
+$('modal').addEventListener('click', e => { if (e.target.id === 'modal') $('modal').classList.remove('on'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') $('modal').classList.remove('on'); });
+
+// ---------- Tabs ----------
+let tab = 'bau';
+$('tabs').addEventListener('click', e => {
+  const b = e.target.closest('button[data-tab]');
+  if (!b) return;
+  tab = b.dataset.tab;
+  for (const x of $('tabs').querySelectorAll('button')) x.setAttribute('aria-selected', x === b);
+  for (const p of document.querySelectorAll('.pane')) p.classList.toggle('on', p.id === 'p-' + tab);
+  render(true);
+});
+function openTab(t) { $('tabs').querySelector(`[data-tab="${t}"]`).click(); }
+
+// ---------- Gebäude ----------
+const rows = [];
+function buildRows() {
+  $('blist').innerHTML = C.BUILDINGS.map((b, i) => `
+    <div class="bld" id="bld${i}">
+      <div class="ic">${icon(i)}</div>
+      <div><div class="nm"><span class="n"></span><em class="c"></em></div><div class="inf"></div></div>
+      <button class="buy" data-i="${i}"><small class="amt"></small><b class="cost"></b></button>
+      <div class="ms"><span class="mst"></span><div class="bar"><i></i></div></div>
+    </div>`).join('');
+  C.BUILDINGS.forEach((b, i) => {
+    const el = $('bld' + i);
+    rows[i] = { el, n: el.querySelector('.n'), c: el.querySelector('.c'), inf: el.querySelector('.inf'), btn: el.querySelector('.buy'), amt: el.querySelector('.amt'), cost: el.querySelector('.cost'), mst: el.querySelector('.mst'), bar: el.querySelector('.ms i') };
+  });
+}
+$('blist').addEventListener('click', e => {
+  const b = e.target.closest('.buy');
+  if (!b) return;
+  const i = +b.dataset.i;
+  const before = C.milestonesReached(S.b[i]);
+  const n = C.buyAmount(S, i, S.opt.buy);
+  if (C.buy(S, i, n)) {
+    const after = C.milestonesReached(S.b[i]);
+    if (after > before) toast(`<b>Meilenstein!</b> ${S.b[i]}× ${esc(C.BUILDINGS[i].name)} – Ertrag ×${String(C.msFactor(S)).replace('.', ',')}`);
+    afterChange();
+  }
+});
+function setMode(m) {
+  S.opt.buy = m;
+  for (const x of $('modes').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x.dataset.m) === String(m));
+}
+$('modes').addEventListener('click', e => {
+  const b = e.target.closest('button[data-m]');
+  if (!b) return;
+  const m = b.dataset.m;
+  setMode(isNaN(+m) ? m : +m);
+  render(true);
+});
+
+function renderBuildings(inc) {
+  const um = C.upMults(S), gm = C.globalMult(S, um);
+  let shown = 0;
+  C.BUILDINGS.forEach((b, i) => {
+    const r = rows[i];
+    const unlocked = i === 0 || S.b[i] > 0 || S.b[i - 1] > 0;
+    const teaser = !unlocked && (i === 1 || S.b[i - 1] > 0 || (i > 1 && S.b[i - 2] > 0));
+    r.el.style.display = unlocked || teaser ? '' : 'none';
+    r.el.classList.toggle('locked', !unlocked);
+    if (!unlocked) {
+      r.n.textContent = teaser ? '???' : '';
+      r.c.textContent = '';
+      r.inf.textContent = `Kaufe zuerst: ${C.BUILDINGS[i - 1].name}`;
+      r.btn.disabled = true; r.amt.textContent = 'gesperrt'; r.cost.textContent = '';
+      r.mst.textContent = ''; r.bar.style.width = '0';
+      return;
+    }
+    shown++;
+    const n = C.buyAmount(S, i, S.opt.buy);
+    const cost = C.cost(S, i, n);
+    const one = b.prod * C.buildingMult(S, i, um) * gm;
+    const tot = one * S.b[i];
+    r.n.textContent = b.name;
+    r.c.textContent = S.b[i] ? S.b[i] : '';
+    r.inf.textContent = S.b[i]
+      ? `${f(tot)}/s gesamt · ${inc > 0 ? Math.round(tot / inc * 100) : 0}% deines Ertrags`
+      : `${b.desc} Bringt ${f(one)}/s.`;
+    r.btn.disabled = cost > S.cr;
+    r.amt.textContent = `Kaufe ${n}×`;
+    r.cost.textContent = f(cost);
+    const nm = C.nextMilestone(S.b[i]), pm = C.prevMilestone(S.b[i]);
+    r.mst.textContent = `Meilenstein ${nm}: ×${String(C.msFactor(S)).replace('.', ',')}`;
+    r.bar.style.width = ((S.b[i] - pm) / (nm - pm) * 100).toFixed(1) + '%';
+  });
+}
+
+// ---------- Upgrades ----------
+let upKey = '';
+function upEffect(u) {
+  if (u.type === 'building') return `×${u.mult} Ertrag für ${C.BUILDINGS[u.target].name}`;
+  if (u.type === 'global') return `×${u.mult} Ertrag auf alles`;
+  return `Klicks bringen +${Math.round(u.pct * 100)}% deines Ertrags pro Sekunde`;
+}
+function renderUpgrades() {
+  const list = C.visibleUpgrades(S, 12);
+  const key = list.map(u => u.id).join();
+  if (key !== upKey) {
+    upKey = key;
+    $('ulist').innerHTML = list.length ? list.map(u => `
+      <div class="upg"><div><b>${esc(u.name)}</b><span>${esc(upEffect(u))}</span></div>
+      <button class="buy" data-u="${u.id}"><small>Kaufen</small><b>${f(u.cost)}</b></button></div>`).join('')
+      : '<p class="sub">Gerade keine Upgrades verfügbar. Kaufe mehr Gebäude, um neue freizuschalten.</p>';
+  }
+  for (const b of $('ulist').querySelectorAll('[data-u]')) b.disabled = C.UPG_BY_ID[b.dataset.u].cost > S.cr;
+}
+$('ulist').addEventListener('click', e => {
+  const b = e.target.closest('[data-u]');
+  if (b && C.buyUpgrade(S, b.dataset.u)) { toast(`<b>Upgrade:</b> ${esc(C.UPG_BY_ID[b.dataset.u].name)}`); afterChange(); }
+});
+$('buyallup').addEventListener('click', () => {
+  let n = 0;
+  for (let k = 0; k < 200; k++) {
+    const u = C.visibleUpgrades(S, 30).find(x => x.cost <= S.cr);
+    if (!u || !C.buyUpgrade(S, u.id)) break;
+    n++;
+  }
+  if (n) { toast(`<b>${n} Upgrades</b> gekauft`); afterChange(); }
+});
+
+// ---------- Galaxie / Talente ----------
+function buildTalents() {
+  $('tgrid').innerHTML = C.TALENTS.map(t => `
+    <div class="tal" id="t-${t.id}"><b><span>${esc(t.name)}</span><i class="lv"></i></b><span class="d"></span>
+    ${t.id === 'autobau' || t.id === 'autoupg' ? `<label class="tgl"><input type="checkbox" data-auto="${t.id === 'autobau' ? 'bau' : 'upg'}"> aktiv</label>` : ''}
+    <button class="btn" data-t="${t.id}"></button></div>`).join('');
+}
+$('tgrid').addEventListener('click', e => {
+  const b = e.target.closest('[data-t]');
+  if (b && C.buyTalent(S, b.dataset.t)) { toast(`<b>Talent:</b> ${esc(C.TAL_BY_ID[b.dataset.t].name)} Stufe ${C.lv(S, b.dataset.t)}`); afterChange(); }
+});
+$('tgrid').addEventListener('change', e => {
+  const c = e.target.closest('[data-auto]');
+  if (c) { S.auto[c.dataset.auto] = c.checked; save(); }
+});
+function renderGalaxy() {
+  const gain = C.dustGain(S);
+  const free = S.dust - S.dustSpent;
+  $('g-dust').textContent = f(S.dust);
+  $('g-bonus').textContent = pct(S.dust * C.DUST_BONUS * 100);
+  $('g-gain').textContent = '+' + f(gain);
+  const next = C.earnForNextDust(S);
+  const rate = S.stats.runTime > 0 ? gain / (S.stats.runTime / 60) : 0;
+  $('g-info').textContent = gain > 0
+    ? `Mit +${f(gain)} Staub steigt dein Bonus von ${pct(S.dust * 10)} auf ${pct((S.dust + gain) * 10)}. Tempo in diesem Lauf: ${f(rate)} Staub pro Minute. Nächster Staub bei ${f(next)} Credits in diesem Lauf.`
+    : `Verdiene in diesem Lauf ${f(next)} Credits für deinen ersten Sternenstaub (bisher ${f(S.runEarn)}).`;
+  $('g-bar').style.width = Math.min(100, S.runEarn / next * 100).toFixed(1) + '%';
+  $('prestige').disabled = gain <= 0;
+  $('t-free').textContent = `· ${f(free)} Staub frei`;
+  for (const t of C.TALENTS) {
+    const el = $('t-' + t.id), l = C.lv(S, t.id);
+    el.querySelector('.lv').textContent = t.max === 1 ? (l ? 'aktiv' : '') : `Stufe ${l}${t.max < 999 ? ' / ' + t.max : ''}`;
+    el.querySelector('.d').textContent = t.max === 1 ? t.desc(l)
+      : l >= t.max ? `Jetzt: ${t.desc(l)} (Maximum)`
+      : l ? `Jetzt: ${t.desc(l)} → Nächste Stufe: ${t.desc(l + 1)}` : `Nächste Stufe: ${t.desc(1)}`;
+    const b = el.querySelector('[data-t]');
+    if (l >= t.max) { b.textContent = 'Maximum erreicht'; b.disabled = true; }
+    else { const c = C.talentCost(t, l); b.textContent = `${l ? 'Verbessern' : 'Lernen'} · ${f(c)} Staub`; b.disabled = c > free; }
+    const cb = el.querySelector('[data-auto]');
+    if (cb) { cb.closest('label').style.display = l ? '' : 'none'; cb.checked = S.auto[cb.dataset.auto]; }
+  }
+}
+$('prestige').addEventListener('click', () => {
+  const g = C.dustGain(S);
+  if (g <= 0) return;
+  dialog('Neue Galaxie starten?', `Du erhältst +${f(g)} Sternenstaub (Bonus steigt von ${pct(S.dust * 10)} auf ${pct((S.dust + g) * 10)}). Credits, Gebäude und Upgrades werden zurückgesetzt – Staub, Talente und Erfolge bleiben.`, [
+    { label: 'Abbrechen' },
+    { label: 'Galaxie starten', pri: true, run: () => { C.prestige(S); upKey = ''; goal = null; toast(`<b>Neue Galaxie!</b> +${f(g)} Sternenstaub`); afterChange(); } },
+  ]);
+});
+$('ready').addEventListener('click', () => openTab('gal'));
+
+// ---------- Erfolge ----------
+let achCount = -1;
+function renderAch() {
+  const n = Object.keys(S.ach).length;
+  if (n === achCount) return;
+  achCount = n;
+  $('a-sum').textContent = `${n} von ${C.ACHIEVEMENTS.length} freigeschaltet · jeder Erfolg gibt dauerhaft +${C.ACH_BONUS * 100}% Ertrag (aktuell ${pct(n * C.ACH_BONUS * 100)}).`;
+  $('agrid').innerHTML = C.ACHIEVEMENTS.map(a => `<div class="ach${S.ach[a.id] ? ' on' : ''}"><b>${esc(a.name)}</b>${esc(a.desc)}</div>`).join('');
+}
+
+// ---------- Statistik ----------
+function renderStats() {
+  const st = S.stats;
+  const items = [
+    ['Spielzeit', C.fmtTime(st.playTime)], ['Dieser Lauf', C.fmtTime(st.runTime)], ['Galaxien', st.prestiges],
+    ['Insgesamt verdient', f(S.allEarn)], ['In diesem Lauf', f(S.runEarn)], ['Bester Lauf', f(Math.max(st.bestRun, S.runEarn))],
+    ['Asteroiden (Lauf)', C.asteroid(S).level], ['Klicks', st.clicks.toLocaleString('de-DE')], ['Durch Klicks', f(st.clickEarn)], ['Pro Klick', f(C.clickValue(S))],
+    ['Globaler Multiplikator', '×' + f(C.globalMult(S))], ['Flotten-Bonus', '×' + Math.pow(2, C.fleetLevel(S))], ['Offline-Ertrag', Math.round(C.offlineEff(S) * 100) + '% bis ' + C.offlineCap(S) / 3600 + ' h'],
+  ];
+  $('stats').innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+  $('notation').textContent = 'Zahlen: ' + (S.opt.notation === 'sci' ? 'wissenschaftlich' : 'deutsch');
+}
+$('notation').addEventListener('click', () => { S.opt.notation = S.opt.notation === 'sci' ? 'de' : 'sci'; upKey = ''; render(true); });
+$('exp').addEventListener('click', async () => {
+  const code = encode(S);
+  $('code').value = code;
+  try { await navigator.clipboard.writeText(code); $('codemsg').textContent = 'Code kopiert. Bewahre ihn gut auf.'; }
+  catch (e) { $('code').select(); $('codemsg').textContent = 'Code steht im Feld – markiert, du kannst ihn kopieren.'; }
+});
+$('imp').addEventListener('click', () => {
+  let ns;
+  try { ns = decode($('code').value); if (!Array.isArray(ns.b)) throw 0; }
+  catch (e) { $('codemsg').textContent = 'Der Code ist ungültig. Füge den kompletten Export-Code ein.'; return; }
+  dialog('Spielstand importieren?', 'Dein aktueller Spielstand wird dabei überschrieben.', [
+    { label: 'Abbrechen' },
+    { label: 'Importieren', pri: true, run: () => { S = ns; S.last = Date.now(); restart('Spielstand importiert.'); } },
+  ]);
+});
+$('wipe').addEventListener('click', () => dialog('Wirklich alles löschen?', 'Alle Credits, Gebäude, Sternenstaub, Talente und Erfolge gehen verloren. Das lässt sich nicht rückgängig machen.', [
+  { label: 'Abbrechen' },
+  { label: 'Alles löschen', pri: true, run: () => { S = C.newState(); restart('Neues Spiel gestartet.'); } },
+]));
+function restart(msg) { upKey = ''; goal = null; achCount = -1; setMode(S.opt.buy); save(); render(true); $('codemsg').textContent = msg; }
+$('savebtn').addEventListener('click', () => { save(); toast('<b>Gespeichert</b>'); });
+
+// ---------- Szene: Asteroid, Station, Schiffe, Dyson-Sphäre ----------
+const AX = 150, AY = 182;                       // Asteroid-Mitte im Szenen-Koordinatensystem
+const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+// ---- Pixel-Asteroid ----
+const PX = 6;                                   // Größe eines Pixelblocks
+let astLevel = -1, astGen = 0, astR = 60, blocks = [], queue = [], claimed = 0, astBusy = false, lastLevelAt = 0;
+$('ast').setAttribute('transform', `translate(${AX} ${AY})`);
+
+function buildAsteroid(a, animateIn) {
+  const t = a.type, r = rng(1000 + a.level * 7919);
+  astGen++;
+  astR = 54 + Math.min(12, a.level * 0.6);
+  const n = Math.ceil(astR / PX) + 1, wob = r() * 6;
+  const craters = [];
+  for (let k = 0; k < 4; k++) craters.push({ x: (r() - .5) * astR * 1.1, y: (r() - .5) * astR * 1.1, r: PX * (1 + r() * 1.6) });
+  blocks = [];
+  let html = `<circle r="${astR + 8}" fill="transparent"/>`;   // Trefferfläche auch zwischen den Blöcken
+  for (let gy = -n; gy <= n; gy++) for (let gx = -n; gx <= n; gx++) {
+    const x = gx * PX, y = gy * PX, d = Math.hypot(x, y), ang = Math.atan2(y, x);
+    const edge = astR * (0.9 + 0.07 * Math.sin(ang * 3 + wob) + 0.05 * Math.cos(ang * 5 + wob * 2));
+    if (d > edge) continue;
+    const lum = (-x - y) / (2 * astR) + (r() - .5) * .25;
+    let fill = lum > .22 ? t.c[1] : lum < -.28 ? t.c[2] : t.c[0];
+    if (d > edge - PX * 1.2 && lum < 0) fill = t.c[2];                       // dunklerer Rand unten rechts
+    for (const c of craters) if (Math.hypot(x - c.x, y - c.y) < c.r) fill = Math.hypot(x - c.x, y - c.y) < c.r * .55 ? t.c[2] : t.c[0];
+    if (r() < .06) fill = t.ore;                                              // Erzadern
+    blocks.push({ x, y, d, fill, gone: false, el: null, key: d / astR + r() * .35 });
+    html += `<rect x="${x - PX / 2}" y="${y - PX / 2}" width="${PX}" height="${PX}" fill="${fill}"/>`;
+  }
+  const body = $('astbody');
+  body.innerHTML = html;
+  const els = body.children;
+  blocks.forEach((b, k) => { b.el = els[k + 1]; });
+  // Abbau-Reihenfolge: von außen nach innen
+  queue = blocks.slice().sort((p, q) => q.key - p.key);
+  claimed = 0;
+  if (animateIn && MOTION) { body.classList.remove('astin'); void body.getBBox(); body.classList.add('astin'); }
+}
+
+// nimmt einen Block vom Asteroiden; near = bevorzugte Position (Klick oder Schiff)
+function takeBlock(near) {
+  let best = null;
+  if (near) {
+    const limit = Math.min(queue.length, 60);
+    let bd = Infinity;
+    for (let k = 0; k < limit; k++) {
+      const b = queue[k];
+      const dd = Math.hypot(b.x - near.x, b.y - near.y);
+      if (dd < bd) { bd = dd; best = k; }
+    }
+  } else if (queue.length) best = 0;
+  if (best === null) return null;
+  const b = queue.splice(best, 1)[0];
+  claimed++;
+  return b;
+}
+function hideBlock(b) { b.gone = true; b.el.style.visibility = 'hidden'; }
+
+// Traktorstrahl der Station: holt Blöcke, wenn die Schiffe nicht hinterherkommen
+let beamUntil = 0;
+function stream(n) {
+  const st = { x: SX - AX, y: 156 - AY };
+  for (let k = 0; k < n; k++) {
+    const b = takeBlock();
+    if (!b) break;
+    if (!MOTION || k > 24) { hideBlock(b); continue; }
+    b.gone = true;
+    b.el.classList.add('pull');
+    b.el.style.transitionDelay = (k * 0.03).toFixed(2) + 's';
+    b.el.style.transform = `translate(${(st.x - b.x).toFixed(1)}px,${(st.y - b.y).toFixed(1)}px) scale(.4)`;
+    b.el.style.opacity = '0';
+  }
+  beamUntil = performance.now() + 700;
+}
+
+function renderAsteroid() {
+  const a = C.asteroid(S);
+  $('astname').textContent = `Asteroid ${a.level + 1} · ${a.type.name}${a.round ? ' ' + 'I'.repeat(Math.min(a.round + 1, 5)) : ''}`;
+  $('astbar').style.width = (a.frac * 100).toFixed(1) + '%';
+  $('astbonus').textContent = a.level ? `${a.level} abgebaut · ${pct(a.level * 5)} Ertrag` : `Abbauen für +5% Ertrag`;
+  if (astBusy) return;
+  if (astLevel < 0 || a.level < astLevel) { astLevel = a.level; buildAsteroid(a, astLevel >= 0); return; }
+  if (a.level > astLevel) {                         // Asteroid komplett abgebaut
+    const n = a.level - astLevel, now = performance.now();
+    astLevel = a.level;
+    toast(n === 1 ? `<b>Asteroid abgebaut!</b> +5% Ertrag für diese Galaxie` : `<b>${n} Asteroiden abgebaut!</b> +${n * 5}% Ertrag`);
+    const quick = n > 1 || now - lastLevelAt < 1500 || !MOTION;
+    lastLevelAt = now;
+    if (quick) { buildAsteroid(C.asteroid(S), MOTION); return; }
+    astBusy = true;
+    stream(queue.length);                           // Reste per Traktorstrahl zur Station
+    setTimeout(() => { astBusy = false; buildAsteroid(C.asteroid(S), true); }, 900);
+    return;
+  }
+  // So viele Blöcke sollen bei diesem Fortschritt weg sein
+  const target = Math.floor(a.frac * blocks.length * 0.97);
+  const pending = target - claimed;
+  const room = MOTION ? Math.max(4, ships.length) : 0;
+  if (pending > room) stream(pending - room);
+}
+
+// Klick: schlägt an der Klickstelle einen Block heraus
+function svgPoint(e) {
+  const svg = $('scene'), p = svg.createSVGPoint();
+  p.x = e.clientX; p.y = e.clientY;
+  return p.matrixTransform(svg.getScreenCTM().inverse());
+}
+function sparks(x, y, color) {
+  if (!MOTION) return;
+  let h = '';
+  for (let k = 0; k < 6; k++) {
+    const an = Math.random() * Math.PI * 2, dist = 8 + Math.random() * 14;
+    h += `<rect class="spark" x="${(x - 1).toFixed(1)}" y="${(y - 1).toFixed(1)}" width="2" height="2" fill="${k % 2 ? '#ffd166' : color}" style="--dx:${(Math.cos(an) * dist).toFixed(1)}px;--dy:${(Math.sin(an) * dist).toFixed(1)}px"/>`;
+  }
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  g.innerHTML = h;
+  $('fx').appendChild(g);
+  setTimeout(() => g.remove(), 600);
+}
+function mine(e) {
+  const v = C.click(S);
+  const sky = $('sky').getBoundingClientRect();
+  let local = null;
+  if (e && e.clientX) { const p = svgPoint(e); local = { x: p.x - AX, y: p.y - AY }; }
+  // Klicks dürfen dem Fortschritt nur leicht vorauslaufen
+  const a = C.asteroid(S), target = Math.floor(a.frac * blocks.length * 0.97);
+  if (!astBusy && claimed < target + 3) {
+    const b = takeBlock(local || { x: -astR, y: 0 });
+    if (b) {
+      hideBlock(b);
+      if (MOTION) {
+        b.el.style.visibility = '';
+        b.el.classList.add('pop2');
+        b.el.style.transform = `translate(${(b.x / (b.d || 1) * 22).toFixed(1)}px,${(b.y / (b.d || 1) * 22 - 10).toFixed(1)}px) rotate(70deg) scale(.5)`;
+        b.el.style.opacity = '0';
+      }
+      sparks(AX + b.x, AY + b.y, b.fill);
+    }
+  }
+  const p = document.createElement('div');
+  p.className = 'pop';
+  const x = e && e.clientX ? e.clientX - sky.left : sky.width * .38;
+  const y = e && e.clientY ? e.clientY - sky.top : sky.height * .55;
+  p.style.left = (x - 20 + Math.random() * 20) + 'px';
+  p.style.top = (y - 30) + 'px';
+  p.textContent = '+' + f(v);
+  $('sky').appendChild(p);
+  setTimeout(() => p.remove(), 1000);
+  render();
+}
+$('ast').addEventListener('click', mine);
+// schnelle Mehrfachklicks sollen keinen Text markieren
+$('ast').addEventListener('mousedown', e => { if (e.detail > 1) e.preventDefault(); });
+$('ast').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); mine(); } });
+
+// ---- Station ----
+const SX = 326;
+const slot = i => ({ x: SX + (i % 2 ? 30 : -30), y: 176 + Math.floor(i / 2) * 28 });
+let stationKey = '';
+function renderStation() {
+  const ms = S.b.map(n => n ? Math.min(6, C.milestonesReached(n)) : -1);
+  const key = ms.join();
+  if (key === stationKey) return;
+  stationKey = key;
+  const any = ms.some(x => x >= 0);
+  const lastRow = Math.floor(ms.reduce((a, m, i) => m >= 0 ? i : a, 0) / 2);
+  let h = `<path d="M${SX} 160V${any ? slot(lastRow * 2).y : 160}" stroke="#6d5e68" stroke-width="4"/>
+    <circle cx="${SX}" cy="156" r="9" fill="#3a2c40" stroke="#e0956a" stroke-width="1.5"/><path d="M${SX} 147v-8" stroke="#a8959f"/><circle cx="${SX}" cy="138" r="2" fill="#62e3d8" class="blink"/>`;
+  ms.forEach((m, i) => {
+    if (m < 0) return;
+    const { x, y } = slot(i), sc = (0.8 + m * 0.07).toFixed(2);
+    let lights = '';
+    for (let k = 0; k < m; k++) lights += `<circle cx="${-9 + k * 3.6}" cy="-13" r="1.3" fill="${k % 2 ? '#62e3d8' : '#ffd166'}" class="blink" style="animation-delay:${(k * .27 + i * .13).toFixed(2)}s"/>`;
+    h += `<path d="M${SX} ${y}H${x}" stroke="#6d5e68" stroke-width="2"/>
+      <g class="mod" id="mod${i}" transform="translate(${x} ${y}) scale(${sc})">
+        ${m >= 4 ? '<circle r="17" fill="#ffd166" opacity=".12"/>' : ''}
+        <rect class="hull" x="-13" y="-11" width="26" height="22" rx="5" fill="#2b2031" stroke="${m >= 3 ? '#ffd166' : '#e0956a'}" stroke-width="1.5"/>
+        <g transform="translate(-9 -9) scale(.45)">${ICONS[i]}</g>${lights}
+      </g>`;
+  });
+  $('station').innerHTML = h;
+}
+function flash(i) {
+  const m = $('mod' + i);
+  if (!m) return;
+  m.classList.remove('flash'); void m.getBBox(); m.classList.add('flash');
+}
+
+// ---- Schiffe: fliegen zum Asteroiden, holen einen Block, bringen ihn zur Station ----
+const ships = [];
+function shipCount() {
+  const owned = S.b.filter(n => n > 0).length, total = S.b.reduce((a, b) => a + b, 0);
+  return Math.min(14, owned + Math.floor(Math.log2(1 + total) / 1.5));
+}
+function dock(sh) { const s = slot(sh.tier); return { x: s.x - 16, y: s.y }; }
+function syncShips() {
+  const want = shipCount(), owned = S.b.map((n, i) => n > 0 ? i : -1).filter(i => i >= 0);
+  if (!owned.length) { if (ships.length) { ships.length = 0; $('ships').innerHTML = ''; } return; }
+  if (ships.length === want) return;
+  while (ships.length > want) ships.pop();
+  while (ships.length < want) {
+    const tier = owned[ships.length % owned.length], d = slot(tier);
+    ships.push({ tier, x: d.x - 16, y: d.y, mode: 'home', t: 0, wait: Math.random() * 1.5, v: 70 + Math.random() * 30, block: null, gen: 0 });
+  }
+  $('ships').innerHTML = ships.map(sh => `<g><line class="beam" x1="0" y1="0" x2="0" y2="0" stroke="#62e3d8" stroke-width="1.2" stroke-dasharray="2 2" visibility="hidden"/><g class="hull"><path d="M5 0-4-3.5-2 0-4 3.5Z" fill="${['#e0956a', '#62e3d8', '#ffd166', '#e9a7ff'][sh.tier % 4]}"/><rect class="cargo" x="-11" y="-3" width="${PX}" height="${PX}" visibility="hidden"/></g></g>`).join('');
+}
+function startLeg(sh, to, mode) {
+  sh.mode = mode; sh.fx = sh.x; sh.fy = sh.y; sh.tx = to.x; sh.ty = to.y; sh.t = 0;
+  const dist = Math.hypot(sh.tx - sh.fx, sh.ty - sh.fy) || 1;
+  sh.dur = dist / sh.v;
+  const nx = -(sh.ty - sh.fy) / dist, ny = (sh.tx - sh.fx) / dist, bend = (Math.random() - .5) * dist * .5;
+  sh.cx = (sh.fx + sh.tx) / 2 + nx * bend; sh.cy = (sh.fy + sh.ty) / 2 + ny * bend - 10;
+}
+function stepShip(sh, dt) {
+  if (sh.mode === 'home') {                        // an der Station: auf Arbeit warten
+    sh.wait -= dt;
+    if (sh.wait > 0) return;
+    const a = C.asteroid(S), target = Math.floor(a.frac * blocks.length * 0.97);
+    if (astBusy || claimed >= target || !queue.length) { sh.wait = 0.4; return; }
+    // Block reservieren: der äußerste Block, der zur Station zeigt
+    const b = takeBlock({ x: astR, y: -10 + Math.random() * 40 - 20 });
+    if (!b) return;
+    b.el.classList.add('mark');
+    sh.block = b; sh.gen = astGen;
+    const out = 10 / (b.d || 1);
+    startLeg(sh, { x: AX + b.x * (1 + out) + 4, y: AY + b.y * (1 + out) }, 'go');
+    return;
+  }
+  sh.t = Math.min(1, sh.t + dt / sh.dur);
+  const u = sh.t * sh.t * (3 - 2 * sh.t);
+  sh.x = (1 - u) * (1 - u) * sh.fx + 2 * (1 - u) * u * sh.cx + u * u * sh.tx;
+  sh.y = (1 - u) * (1 - u) * sh.fy + 2 * (1 - u) * u * sh.cy + u * u * sh.ty;
+  if (sh.t < 1) return;
+  if (sh.mode === 'go') { sh.mode = 'mine'; sh.wait = 0.7; return; }
+  if (sh.mode === 'back') {                        // Ladung abliefern
+    if (sh.block) flash(sh.tier);
+    sh.block = null; sh.mode = 'home'; sh.wait = 0.2;
+  }
+}
+function updateShips(dt) {
+  const g = $('ships').children;
+  ships.forEach((sh, k) => {
+    if (sh.mode === 'mine') {
+      sh.wait -= dt;
+      if (sh.wait <= 0) {
+        const b = sh.block;
+        if (b && sh.gen === astGen && !b.gone) hideBlock(b); else sh.block = null;
+        if (b) b.el.classList.remove('mark');
+        startLeg(sh, dock(sh), 'back');
+      }
+    } else stepShip(sh, dt);
+    const el = g[k];
+    if (!el) return;
+    const hull = el.lastChild, beam = el.firstChild, cargo = hull.lastChild;
+    let ang = sh.mode === 'mine' || sh.mode === 'home' ? (sh.mode === 'home' ? 180 : Math.atan2(AY + sh.block.y - sh.y, AX + sh.block.x - sh.x) * 180 / Math.PI)
+      : Math.atan2(sh.ty - sh.fy, sh.tx - sh.fx) * 180 / Math.PI;
+    hull.setAttribute('transform', `translate(${sh.x.toFixed(1)} ${sh.y.toFixed(1)}) rotate(${ang.toFixed(0)})`);
+    const carrying = sh.mode === 'back' && sh.block;
+    cargo.setAttribute('visibility', carrying ? 'visible' : 'hidden');
+    if (carrying) cargo.setAttribute('fill', sh.block.fill);
+    if (sh.mode === 'mine' && sh.block) {
+      beam.setAttribute('x1', sh.x.toFixed(1)); beam.setAttribute('y1', sh.y.toFixed(1));
+      beam.setAttribute('x2', (AX + sh.block.x).toFixed(1)); beam.setAttribute('y2', (AY + sh.block.y).toFixed(1));
+      beam.setAttribute('visibility', 'visible');
+    } else beam.setAttribute('visibility', 'hidden');
+  });
+  // Traktorstrahl der Station
+  const on = performance.now() < beamUntil;
+  const tb = $('tbeam');
+  tb.setAttribute('visibility', on ? 'visible' : 'hidden');
+}
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(0.1, (now - lastFrame) / 1000);
+  lastFrame = now;
+  if (MOTION && !document.hidden) updateShips(dt);
+  requestAnimationFrame(frame);
+}
+
+// Dyson-Sphäre: ein Paneel pro Dyson-Kollektor
+const PANELS = [];
+[[36, 16], [44, 24], [52, 8]].forEach(([r, n], ring) => {
+  for (let k = 0; k < n; k++) {
+    const a = (k / n) * Math.PI * 2 + ring * .2;
+    if (ring === 2 && Math.sin(a) < -0.2) continue;
+    PANELS.push({ x: r * Math.cos(a), y: r * Math.sin(a) * (ring === 2 ? .5 : 1), a: a * 180 / Math.PI + 90 });
+  }
+});
+let dysShown = -1;
+function renderDyson() {
+  const n = Math.min(PANELS.length, S.b[7]);
+  if (n === dysShown) return;
+  dysShown = n;
+  $('panels').innerHTML = PANELS.slice(0, n).map(p => `<rect x="-4" y="-2" width="8" height="4" rx="1" fill="#62e3d8" stroke="#1d4a52" stroke-width=".6" transform="translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${p.a.toFixed(0)})"/>`).join('');
+  $('dystext').textContent = S.b[7] ? (n >= PANELS.length ? 'Dyson-Sphäre vollständig' : `Dyson-Sphäre ${n}/${PANELS.length}`) : '';
+}
+
+function renderScene() {
+  renderStation();
+  syncShips();
+  renderAsteroid();
+  renderDyson();
+}
+
+// ---------- Galaxie-Karte ----------
+const GAL_NAMES = ['Velora', 'Kathis', 'Orvane', 'Zentha', 'Lyrax', 'Draveth', 'Sunari', 'Nevos', 'Aribo', 'Thalos', 'Mirak', 'Quessa', 'Ishtra', 'Calyx', 'Yrvane', 'Selphis', 'Okaru', 'Pheron', 'Vashti', 'Elunor', 'Tarkis', 'Nymeris', 'Xolara', 'Brevan'];
+const galName = k => GAL_NAMES[k % GAL_NAMES.length] + (k >= GAL_NAMES.length ? ' ' + 'I'.repeat(Math.min(5, Math.floor(k / GAL_NAMES.length) + 1)) : '');
+let mapKey = -1;
+function renderMap() {
+  const N = S.stats.prestiges;
+  if (N === mapKey) return;
+  mapKey = N;
+  const K = 42, start = Math.max(0, N - 20);
+  const pos = k => { const j = k - start; return [24 + j * 13.4, 110 + 52 * Math.sin(k * .55) + 22 * Math.sin(k * 1.7)]; };
+  let path = '', dots = '', bg = '';
+  const r = rng(77);
+  for (let k = 0; k < 70; k++) bg += `<circle cx="${(r() * 600).toFixed(0)}" cy="${(r() * 220).toFixed(0)}" r="${(r() * .9 + .3).toFixed(1)}" fill="#fff" opacity=".35"/>`;
+  for (let k = start; k < start + K; k++) {
+    const [x, y] = pos(k), X = x.toFixed(1), Y = y.toFixed(1);
+    if (k <= N) path += (k === start ? 'M' : 'L') + X + ' ' + Y;
+    if (k < N) dots += `<circle cx="${X}" cy="${Y}" r="4" fill="${['#ffd166', '#62e3d8', '#e9a7ff', '#e0956a'][k % 4]}"/>`;
+    else if (k === N) dots += `<circle cx="${X}" cy="${Y}" r="10" fill="none" stroke="#e9a7ff" stroke-width="1.5" class="blink"/><circle cx="${X}" cy="${Y}" r="5" fill="#fff"/><text x="${X}" y="${(y - 16).toFixed(1)}" text-anchor="middle" font-size="12" fill="#f1e8ef" font-family="Oxanium,sans-serif">${galName(N)}</text>`;
+    else dots += `<circle cx="${X}" cy="${Y}" r="2.2" fill="#a8959f" opacity=".5"/>`;
+  }
+  const [nx, ny] = pos(N + 1);
+  path += ` M${pos(N)[0].toFixed(1)} ${pos(N)[1].toFixed(1)}L${nx.toFixed(1)} ${ny.toFixed(1)}`;
+  $('gmap').innerHTML = bg + `<path d="${path}" fill="none" stroke="#e9a7ff" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="3 3"/>${dots}`;
+  $('gmapinfo').textContent = `Du bist in Galaxie ${N + 1}: ${galName(N)}. ${N ? `${N} Galaxie${N > 1 ? 'n' : ''} hinter dir.` : 'Deine erste Galaxie – starte eine neue, sobald sich der Staub lohnt.'}`;
+}
+
+// ---------- Nächstes Ziel ----------
+// Das Ziel bleibt fest, bis es erreicht ist. Bereits gekaufte Teile zählen als Fortschritt.
+let goal = null;
+function costFrom(i, from, n) {
+  if (n <= 0) return 0;
+  const keep = S.b[i];
+  S.b[i] = from;
+  const c = C.cost(S, i, n);
+  S.b[i] = keep;
+  return c;
+}
+// Ziel ist immer ein Meilenstein (oder ein neues Gebäude), nie nur „+1 Stück“
+function pickGoal() {
+  let i = C.bestBuilding(S).i;
+  if (S.b.every(x => x === 0) || i < 0) i = 0;
+  const have = S.b[i];
+  goal = { i, start: have, target: have === 0 ? 1 : C.nextMilestone(have) };
+}
+function renderGoal(inc) {
+  if (!goal || S.b[goal.i] >= goal.target || S.b[goal.i] < goal.start) pickGoal();
+  const { i, start, target } = goal, b = C.BUILDINGS[i], have = S.b[i];
+  const paid = costFrom(i, start, have - start);
+  const rest = C.cost(S, i, target - have);
+  const total = paid + rest;
+  const ms = C.nextMilestone(start);
+  $('goalwhat').textContent = start === 0 && target === 1
+    ? (i === 0 ? 'Kaufe deine erste Schürfdrohne' : `Neues Gebäude: ${b.name}`)
+    : `${target}× ${b.name}${target >= ms ? ` – Meilenstein (Ertrag ×${String(C.msFactor(S)).replace('.', ',')})` : ''}`;
+  $('goalbar').style.width = Math.min(100, (paid + Math.min(S.cr, rest)) / total * 100).toFixed(1) + '%';
+  $('goalcost').textContent = target - start > 1 ? `${have} / ${target} gebaut · Rest kostet ${f(rest)}` : `${f(Math.min(S.cr, rest))} / ${f(rest)}`;
+  $('goaleta').textContent = S.cr >= rest ? 'bereit!' : inc > 0 ? 'in ' + C.fmtTime((rest - S.cr) / inc) : 'klicke auf den Asteroiden';
+  const gb = $('goalbuy');
+  gb.disabled = S.cr < rest;
+  gb.textContent = target - have > 1 ? `Restliche ${target - have} kaufen` : 'Kaufen';
+}
+$('goalbuy').addEventListener('click', () => {
+  if (!goal) return;
+  const i = goal.i, before = C.milestonesReached(S.b[i]);
+  if (C.buy(S, i, goal.target - S.b[i])) {
+    if (C.milestonesReached(S.b[i]) > before) toast(`<b>Meilenstein!</b> ${S.b[i]}× ${esc(C.BUILDINGS[i].name)} – Ertrag ×${String(C.msFactor(S)).replace('.', ',')}`);
+    afterChange();
+  }
+});
+
+// ---------- Rendern ----------
+let lastSlow = 0;
+function render(force) {
+  const inc = C.income(S);
+  $('crv').textContent = f(S.cr);
+  $('incv').textContent = f(inc) + '/s';
+  $('dustv').textContent = f(S.dust);
+  $('hint').textContent = S.stats.clicks < 5 ? 'Klicke auf den Asteroiden, um Erz abzubauen' : `+${f(C.clickValue(S))} pro Klick`;
+  renderGoal(inc);
+  renderScene();
+  const gain = C.dustGain(S);
+  $('ready').classList.toggle('on', gain >= 1);
+  $('ready').textContent = `Prestige bereit: +${f(gain)} Sternenstaub (Bonus ${pct(S.dust * 10)} → ${pct((S.dust + gain) * 10)}). Zur Galaxie →`;
+  $('dotgal').classList.toggle('on', gain >= Math.max(1, S.dust * 0.5));
+  $('dotupg').classList.toggle('on', C.visibleUpgrades(S, 6).some(u => u.cost <= S.cr));
+  if (tab === 'bau') renderBuildings(inc);
+  $('intro').style.display = S.stats.prestiges === 0 && S.allEarn < 2e4 ? '' : 'none';
+  if (tab === 'upg') renderUpgrades();
+  if (tab === 'gal') { renderGalaxy(); renderMap(); }
+  const now = performance.now();
+  if (force || now - lastSlow > 1000) {
+    lastSlow = now;
+    if (tab === 'erf') renderAch();
+    if (tab === 'opt') renderStats();
+  }
+}
+function afterChange() { checkAch(); save(); render(true); }
+function checkAch() {
+  for (const a of C.checkAchievements(S)) toast(`<b>Erfolg:</b> ${esc(a.name)} <span style="opacity:.7">(+2% Ertrag)</span>`);
+  renderAch();
+}
+
+// ---------- Spielschleife ----------
+let last = performance.now(), achT = 0, saveT = 0;
+function loop() {
+  const now = performance.now();
+  let dt = (now - last) / 1000;
+  last = now;
+  // Seite war offen, aber vom Browser ausgebremst (Hintergrund-Tab): voller Ertrag, begrenzt wie offline
+  dt = Math.min(dt, C.offlineCap(S));
+  C.tick(S, dt);
+  achT += dt; saveT += dt;
+  if (achT > 1) { achT = 0; checkAch(); }
+  if (saveT > 10) { saveT = 0; save(); }
+  if (!document.hidden) render();
+}
+
+// ---------- Start ----------
+const had = load();
+buildRows();
+buildTalents();
+setMode(S.opt.buy);
+if (had) {
+  const r = C.applyOffline(S, (Date.now() - (S.last || Date.now())) / 1000);
+  if (r) setTimeout(() => dialog('Willkommen zurück!', `Deine Flotte hat ${C.fmtTime(r.seconds)} weitergearbeitet und ${f(r.gained)} Credits verdient (${Math.round(C.offlineEff(S) * 100)}% Offline-Ertrag).`, [{ label: 'Weiter', pri: true }]), 200);
+}
+C.checkAchievements(S); // beim Laden still nachtragen
+render(true);
+setInterval(loop, 100);
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange', () => { if (document.hidden) save(); });
+window.addEventListener('pagehide', save);
+}

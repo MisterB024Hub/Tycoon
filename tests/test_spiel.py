@@ -1,0 +1,104 @@
+"""Browser-Test für die Sternenschmiede.
+
+Startet das Spiel in einem unsichtbaren Chromium, spielt die wichtigsten Abläufe durch
+und meldet JavaScript-Fehler. Screenshots landen in tests/screenshots/.
+
+Einmalig einrichten:  pip install playwright && python -m playwright install chromium
+Ausführen (im Projektordner):  python tests/test_spiel.py
+"""
+import json
+import pathlib
+import sys
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+URL = (ROOT / 'index.html').as_uri()
+SHOTS = ROOT / 'tests' / 'screenshots'
+SHOTS.mkdir(exist_ok=True)
+KEY = 'sternenschmiede-save-v1'
+fehler, probleme = [], []
+
+
+def check(bedingung, text):
+    print(('OK   ' if bedingung else 'FEHL ') + text)
+    if not bedingung:
+        probleme.append(text)
+
+
+def mit_spielstand(browser, state, **kw):
+    """Neue Seite, die beim ersten Laden den gegebenen Spielstand bekommt."""
+    pg = browser.new_page(**kw)
+    pg.on('pageerror', lambda e: fehler.append(str(e)))
+    pg.add_init_script("if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1);localStorage.setItem('%s', %s)}" % (KEY, json.dumps(state)))
+    pg.goto(URL)
+    pg.wait_for_timeout(800)
+    return pg
+
+
+def asteroid_mitte(pg):
+    return pg.eval_on_selector('#ast circle', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2, r.y+r.height/2]}')
+
+
+with sync_playwright() as p:
+    br = p.chromium.launch()
+
+    # 1. Neues Spiel: klicken, erste Drohne kaufen, kein Text wird markiert
+    pg = br.new_page(viewport={'width': 1280, 'height': 860})
+    pg.on('pageerror', lambda e: fehler.append(str(e)))
+    pg.goto(URL)
+    pg.wait_for_timeout(400)
+    x, y = asteroid_mitte(pg)
+    for _ in range(10):
+        pg.mouse.click(x, y, click_count=2)
+    check(pg.evaluate('getSelection().toString()') == '', 'Schnelles Klicken markiert keinen Text')
+    pg.click('#bld0 .buy')
+    pg.wait_for_timeout(1500)
+    check('/s' in pg.inner_text('#incv') and pg.inner_text('#incv') != '0/s', 'Erste Drohne bringt Ertrag')
+    check(pg.inner_text('#goalwhat') != '', 'Nächstes Ziel wird angezeigt')
+    pg.screenshot(path=str(SHOTS / 'start.png'))
+
+    # 2. Mittleres Spiel: Prestige, Talente, Export/Import
+    state = pg.evaluate("""() => { const s = Core.newState(); s.cr = 3e9; s.b = [160,120,100,75,52,30,8,0,0,0];
+      s.dust = 40; s.dustSpent = 10; s.tal = {glanz: 3, autobau: 1, kapital: 1}; s.runEarn = 5e11; s.allEarn = 8e12;
+      s.stats.prestiges = 4; s.stats.clicks = 900;
+      for (const u of Core.UPGRADES) if (u.cost < 1e8 && Core.upgradeAvailable(s, u)) s.up[u.id] = 1;
+      return Core.serialize(s); }""")
+    q = mit_spielstand(br, state, viewport={'width': 1280, 'height': 860})
+    q.keyboard.press('Escape')
+    q.screenshot(path=str(SHOTS / 'mitte.png'))
+    for tab in ['upg', 'gal', 'erf', 'opt']:
+        q.click(f'[data-tab="{tab}"]')
+        q.wait_for_timeout(400)
+        q.screenshot(path=str(SHOTS / f'tab_{tab}.png'), full_page=True)
+    q.click('[data-tab="gal"]')
+    vorher = q.inner_text('#dustv')
+    q.click('#prestige'); q.wait_for_timeout(200)
+    q.click('#mbtns .pri'); q.wait_for_timeout(800)
+    check(q.inner_text('#dustv') != vorher, 'Prestige gibt Sternenstaub')
+    q.click('[data-tab="opt"]'); q.click('#exp'); q.wait_for_timeout(200)
+    check(len(q.input_value('#code')) > 100, 'Export-Code wird erzeugt')
+    q.click('#imp'); q.wait_for_timeout(200); q.click('#mbtns .pri'); q.wait_for_timeout(300)
+    check('importiert' in q.inner_text('#codemsg'), 'Import funktioniert')
+
+    # 3. Spätes Spiel: viele Gebäude, Dyson-Sphäre, Traktorstrahl
+    late = pg.evaluate("""() => { const s = Core.newState(); s.b = [400,320,300,260,250,210,170,160,130,120];
+      s.runEarn = 4.4e20; s.allEarn = 1e21; s.cr = 1e19; s.stats.prestiges = 7;
+      return Core.serialize(s); }""")
+    r = mit_spielstand(br, late, viewport={'width': 1280, 'height': 860})
+    r.wait_for_timeout(1500)
+    check(r.evaluate("document.querySelectorAll('#ships > g').length") > 0, 'Schiffe fliegen')
+    r.screenshot(path=str(SHOTS / 'spaet.png'))
+
+    # 4. Handy-Ansicht: nichts ragt über den Rand, Hinweise blockieren nichts
+    m = mit_spielstand(br, state, viewport={'width': 390, 'height': 844})
+    m.keyboard.press('Escape')
+    check(m.evaluate('document.documentElement.scrollWidth') <= 390, 'Handy: keine waagrechte Scrollleiste')
+    m.click('#savebtn'); m.wait_for_timeout(150)
+    tx, ty = m.eval_on_selector('.toast', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2, r.y+r.height/2]}')
+    check(m.evaluate(f'document.elementFromPoint({tx},{ty}).className') != 'toast', 'Handy: Hinweise lassen Tipps durch')
+    m.screenshot(path=str(SHOTS / 'handy.png'))
+    br.close()
+
+check(not fehler, 'Keine JavaScript-Fehler' + ('' if not fehler else ': ' + '; '.join(fehler)))
+print('\nAlles in Ordnung.' if not probleme else f'\n{len(probleme)} Problem(e) gefunden.')
+sys.exit(1 if probleme else 0)

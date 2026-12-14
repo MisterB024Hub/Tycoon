@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sternenschmiede</title>
+<meta name="claude:search" content="Sternenschmiede ist ein Idle-Tycoon-Browserspiel im Weltraum: Man baut Schürfdrohnen, Raffinerien und Dyson-Kollektoren, sammelt Credits und startet über Prestige neue Galaxien mit Sternenstaub. Klickbarer Asteroid, Gebäudeliste mit Meilensteinen, Upgrades, Talentbaum, Erfolge und Offline-Ertrag. Ähnlich wie Cookie Clicker oder AdVenture Capitalist, auf Deutsch.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+<link href="https://fonts.googleapis.com/css2?family=Oxanium:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<header class="top"><div class="in">
+  <h1 class="brand">Sternenschmiede</h1>
+  <div class="res">
+    <div><small>Credits</small><b id="crv" class="num">0</b></div>
+    <div><small>pro Sekunde</small><b id="incv" class="num">0</b></div>
+    <div><small>Sternenstaub</small><b id="dustv" class="num">0</b></div>
+  </div>
+  <button class="iconbtn" id="savebtn" title="Jetzt speichern" aria-label="Jetzt speichern"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 3h11l3 3v15H5z"/><path d="M8 3v6h8V3M8 21v-7h8v7"/></svg></button>
+</div></header>
+
+<main class="wrap">
+<section class="scene" aria-label="Asteroidenfeld">
+  <div class="sky" id="sky">
+    <svg class="bg" id="scene" viewBox="0 0 400 330" preserveAspectRatio="xMidYMid slice">
+      <defs>
+        <radialGradient id="neb" cx="20%" cy="15%" r="70%"><stop offset="0" stop-color="#5a2a4d" stop-opacity=".7"/><stop offset="1" stop-color="#120c16" stop-opacity="0"/></radialGradient>
+        <radialGradient id="neb2" cx="10%" cy="95%" r="60%"><stop offset="0" stop-color="#1d4a52" stop-opacity=".7"/><stop offset="1" stop-color="#120c16" stop-opacity="0"/></radialGradient>
+        <radialGradient id="sun" cx="45%" cy="40%" r="60%"><stop offset="0" stop-color="#fff4d6"/><stop offset=".45" stop-color="#ffd166"/><stop offset="1" stop-color="#e0703a"/></radialGradient>
+        <radialGradient id="glow"><stop offset="0" stop-color="#ffd166" stop-opacity=".45"/><stop offset="1" stop-color="#ffd166" stop-opacity="0"/></radialGradient>
+      </defs>
+      <rect width="400" height="330" fill="#120c16"/>
+      <rect width="400" height="330" fill="url(#neb)"/><rect width="400" height="330" fill="url(#neb2)"/>
+      <g id="stars"></g>
+      <g id="dyson" transform="translate(338 58)">
+        <circle r="70" fill="url(#glow)"/>
+        <circle r="30" fill="url(#sun)"/>
+        <g id="panels"></g>
+        <text id="dystext" y="56" text-anchor="middle" font-size="10" fill="#ffd166" font-family="Inter,sans-serif"></text>
+      </g>
+      <g id="station"></g>
+      <line id="tbeam" x1="326" y1="156" x2="196" y2="176" stroke="#62e3d8" stroke-width="3" stroke-opacity=".5" stroke-dasharray="6 4" visibility="hidden"/>
+      <g id="ast" role="button" tabindex="0" aria-label="Asteroid abbauen"><g id="astbody" shape-rendering="crispEdges"></g></g>
+      <g id="ships"></g>
+      <g id="fx"></g>
+    </svg>
+    <div class="astinfo"><b id="astname">Asteroid 1 · Gestein</b><div class="bar"><i id="astbar"></i></div><span id="astbonus"></span></div>
+    <div class="hint" id="hint">Klicke auf den Asteroiden, um Erz abzubauen</div>
+  </div>
+  <div class="goal">
+    <h3>Nächstes Ziel</h3>
+    <div class="what" id="goalwhat">Kaufe deine erste Schürfdrohne</div>
+    <div class="bar"><i id="goalbar"></i></div>
+    <div class="eta"><span id="goalcost"></span><span id="goaleta"></span></div>
+    <button class="gbuy" id="goalbuy">Kaufen</button>
+  </div>
+  <button class="ready" id="ready"></button>
+</section>
+
+<section class="side">
+  <nav class="tabs" role="tablist" id="tabs">
+    <button role="tab" data-tab="bau" aria-selected="true">Gebäude</button>
+    <button role="tab" data-tab="upg" aria-selected="false">Upgrades<i class="dot" id="dotupg"></i></button>
+    <button role="tab" data-tab="gal" aria-selected="false">Galaxie<i class="dot" id="dotgal"></i></button>
+    <button role="tab" data-tab="erf" aria-selected="false">Erfolge</button>
+    <button role="tab" data-tab="opt" aria-selected="false">Statistik</button>
+  </nav>
+
+  <div class="pane on" id="p-bau" role="tabpanel">
+    <div class="modes" id="modes"><span>Kaufen:</span>
+      <button data-m="1">×1</button><button data-m="10">×10</button><button data-m="100">×100</button><button data-m="next">Meilenstein</button><button data-m="max">Max</button>
+    </div>
+    <ol class="intro" id="intro">
+      <li><b>Klicke auf den Asteroiden</b> und kaufe deine erste Schürfdrohne.</li>
+      <li><b>Baue mehr Gebäude.</b> Bei 10, 25, 50, 75, 100 Stück und danach alle 50 verdoppelt ein Meilenstein den Ertrag.</li>
+      <li><b>Starte eine neue Galaxie,</b> sobald sich Sternenstaub lohnt. Jeder Staub bringt dauerhaft +10% – der nächste Lauf geht viel schneller.</li>
+    </ol>
+    <div class="blist" id="blist"></div>
+  </div>
+
+  <div class="pane" id="p-upg" role="tabpanel">
+    <h2>Upgrades</h2>
+    <p class="sub">Einmalige Verbesserungen. Gebäude-Upgrades erscheinen, sobald du genug von einem Gebäude besitzt.</p>
+    <div class="row"><button class="btn pri" id="buyallup">Alle bezahlbaren kaufen</button></div>
+    <div class="ulist" id="ulist"></div>
+  </div>
+
+  <div class="pane" id="p-gal" role="tabpanel">
+    <h2>Neue Galaxie</h2>
+    <div class="gal">
+      <div class="big">
+        <div><small>Sternenstaub</small><b id="g-dust" class="num">0</b></div>
+        <div><small>Bonus auf alles</small><b id="g-bonus" class="num">+0%</b></div>
+        <div><small>Bei Prestige jetzt</small><b id="g-gain" class="num">+0</b></div>
+      </div>
+      <p id="g-info"></p>
+      <div class="bar"><i id="g-bar"></i></div>
+      <div><button class="btn pri" id="prestige">Neue Galaxie starten</button></div>
+    </div>
+    <h3 class="sec">Deine Reise durchs All</h3>
+    <div class="gmap"><svg id="gmap" viewBox="0 0 600 220" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Galaxie-Karte"></svg><p id="gmapinfo"></p></div>
+    <p class="sub">Prestige setzt Credits, Gebäude und Upgrades zurück. Sternenstaub, Talente und Erfolge bleiben. Jeder Staub gibt dauerhaft +10% Ertrag – auch wenn du ihn für Talente ausgibst.</p>
+    <h3 class="sec">Talente <span class="sub" id="t-free"></span></h3>
+    <div class="tgrid" id="tgrid"></div>
+    <div class="soon"><b>Singularität</b> – die zweite Prestige-Ebene mit Forschung und einer neuen Ressource ist für den nächsten Ausbau geplant.</div>
+  </div>
+
+  <div class="pane" id="p-erf" role="tabpanel">
+    <h2>Erfolge</h2>
+    <p class="sub" id="a-sum"></p>
+    <div class="agrid" id="agrid"></div>
+  </div>
+
+  <div class="pane" id="p-opt" role="tabpanel">
+    <h2>Statistik</h2>
+    <div class="stats" id="stats"></div>
+    <h3 class="sec">Einstellungen</h3>
+    <div class="row">
+      <button class="btn" id="notation">Zahlen: deutsch</button>
+    </div>
+    <h3 class="sec">Spielstand</h3>
+    <p class="sub">Dein Spielstand wird automatisch alle 10 Sekunden in diesem Browser gespeichert. Mit dem Export-Code kannst du ihn sichern oder auf ein anderes Gerät mitnehmen.</p>
+    <div class="row">
+      <button class="btn pri" id="exp">Export-Code kopieren</button>
+      <button class="btn" id="imp">Code importieren</button>
+      <button class="btn" id="wipe">Alles zurücksetzen</button>
+    </div>
+    <textarea id="code" aria-label="Spielstand-Code" placeholder="Hier erscheint der Export-Code – oder füge einen Code zum Importieren ein."></textarea>
+    <p class="msg" id="codemsg"></p>
+  </div>
+</section>
+</main>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mtitle">
+  <div class="box"><h2 id="mtitle"></h2><p id="mtext"></p><div class="row" id="mbtns"></div></div>
+</div>
+
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
