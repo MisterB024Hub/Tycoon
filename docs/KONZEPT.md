@@ -60,7 +60,7 @@ Fabrik-Aufbauspielen (Vorbild: Builderment), in denen man seine Produktion wachs
 
 **Abbau (vorhanden, wird ausgebaut)**
 - Pixel-Asteroid, Block für Block abgebaut; Sorten mit eigenen Farben.
-- Schiffe arbeiten durchgehend: Laser, Riss-Stufen am Block, Abtransport zur Basis.
+- Schiffe arbeiten durchgehend: Jedes Schiff lasert sofort den nächsten Block; drei Riss-Stufen und Glut zeigen, wie viel Ertrag bis zum Losbrechen fehlt; dann Abtransport zur Basis. Klicks nehmen keine Blöcke, an denen ein Schiff arbeitet.
 - Seltene Asteroiden und Kometen mit eigener Optik.
 
 **Die Basis wächst wie eine Fabrik (neu)**
@@ -97,7 +97,7 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 ## Umsetzungsreihenfolge
 
 - [x] 0. Umzug ins Repository
-- [ ] 1. Schiffe arbeiten durchgehend (Laser und Riss-Stufen)
+- [x] 1. Schiffe arbeiten durchgehend (Laser und Riss-Stufen)
 - [ ] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
 - [ ] 3. Galaxie-Wahl nach jedem Prestige
 - [ ] 4. Basis-Ansicht mit sichtbarer Produktionskette

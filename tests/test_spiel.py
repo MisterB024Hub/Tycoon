@@ -80,6 +80,21 @@ with sync_playwright() as p:
     q.click('#imp'); q.wait_for_timeout(200); q.click('#mbtns .pri'); q.wait_for_timeout(300)
     check('importiert' in q.inner_text('#codemsg'), 'Import funktioniert')
 
+    # 2b. Frühes Spiel mit wenig Ertrag: Schiffe lasern durchgehend, Blöcke bekommen Risse
+    early = pg.evaluate("""() => { const s = Core.newState(); s.b = [5,0,0,0,0,0,0,0,0,0]; s.runEarn = 900;
+      return Core.serialize(s); }""")
+    e = mit_spielstand(br, early, viewport={'width': 1280, 'height': 860})
+    e.keyboard.press('Escape')
+    e.wait_for_timeout(6000)
+    laser = risse = 0
+    for _ in range(10):
+        e.wait_for_timeout(300)
+        laser = max(laser, e.evaluate("[...document.querySelectorAll('#ships .beam')].filter(b => b.getAttribute('visibility') === 'visible').length"))
+        risse = max(risse, e.evaluate("document.querySelectorAll('#astbody .crk rect').length"))
+    check(laser > 0, 'Schiffe lasern auch bei wenig Ertrag')
+    check(risse > 0, 'Blöcke bekommen Riss-Stufen')
+    e.close()
+
     # 3. Spätes Spiel: viele Gebäude, Dyson-Sphäre, Traktorstrahl
     late = pg.evaluate("""() => { const s = Core.newState(); s.b = [400,320,300,260,250,210,170,160,130,120];
       s.runEarn = 4.4e20; s.allEarn = 1e21; s.cr = 1e19; s.stats.prestiges = 7;

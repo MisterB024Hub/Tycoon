@@ -296,11 +296,15 @@ const MOTION = !matchMedia('(prefers-reduced-motion: reduce)').matches;
 const rng = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 // ---- Pixel-Asteroid ----
 const PX = 6;                                   // Größe eines Pixelblocks
-let astLevel = -1, astGen = 0, astR = 60, blocks = [], queue = [], claimed = 0, astBusy = false, lastLevelAt = 0;
+// queue = freie Blöcke (von außen nach innen), claimed = bezahlte bzw. entfernte Blöcke,
+// waiting = Blöcke, an denen Schiffe lasern, die aber noch nicht bezahlt sind (in Reihenfolge)
+let astLevel = -1, astGen = 0, astR = 60, blocks = [], queue = [], claimed = 0, waiting = [], astBusy = false, lastLevelAt = 0;
 $('ast').setAttribute('transform', `translate(${AX} ${AY})`);
 
 function buildAsteroid(a, animateIn) {
   const t = a.type, r = rng(1000 + a.level * 7919);
+  releaseShips();
+  waiting = [];
   astGen++;
   astR = 54 + Math.min(12, a.level * 0.6);
   const n = Math.ceil(astR / PX) + 1, wob = r() * 6;
@@ -330,8 +334,14 @@ function buildAsteroid(a, animateIn) {
   if (animateIn && MOTION) { body.classList.remove('astin'); void body.getBBox(); body.classList.add('astin'); }
 }
 
-// nimmt einen Block vom Asteroiden; near = bevorzugte Position (Klick oder Schiff)
+// nimmt einen freien Block vom Asteroiden und zählt ihn als bezahlt
 function takeBlock(near) {
+  const b = pickBlock(near);
+  if (b) claimed++;
+  return b;
+}
+// sucht einen freien Block; near = bevorzugte Position (Klick oder Schiff)
+function pickBlock(near) {
   let best = null;
   if (near) {
     const limit = Math.min(queue.length, 60);
@@ -343,9 +353,18 @@ function takeBlock(near) {
     }
   } else if (queue.length) best = 0;
   if (best === null) return null;
-  const b = queue.splice(best, 1)[0];
-  claimed++;
-  return b;
+  return queue.splice(best, 1)[0];
+}
+// genauer Abbau-Stand in Blöcken (mit Nachkommastellen)
+function astExact() { return C.asteroid(S).frac * blocks.length * 0.97; }
+// Ertrag bezahlt zuerst die Blöcke, an denen Schiffe lasern – in der Reihenfolge der Reservierung
+function settle(ex) {
+  while (waiting.length && claimed + 1 <= ex) { waiting.shift().paid = true; claimed++; }
+  // Riss-Fortschritt: wie weit der Ertrag vom Reservieren bis zur Fälligkeit des Blocks ist
+  waiting.forEach((b, k) => {
+    const due = claimed + k + 1;
+    if (due > b.from) b.prog = Math.max(b.prog, Math.min(1, (ex - b.from) / (due - b.from)));
+  });
 }
 function hideBlock(b) { b.gone = true; b.el.style.visibility = 'hidden'; }
 
@@ -381,12 +400,14 @@ function renderAsteroid() {
     lastLevelAt = now;
     if (quick) { buildAsteroid(C.asteroid(S), MOTION); return; }
     astBusy = true;
+    releaseShips();                                 // Schiffe lassen ihre Blöcke los
     stream(queue.length);                           // Reste per Traktorstrahl zur Station
     setTimeout(() => { astBusy = false; buildAsteroid(C.asteroid(S), true); }, 900);
     return;
   }
   // So viele Blöcke sollen bei diesem Fortschritt weg sein
-  const target = Math.floor(a.frac * blocks.length * 0.97);
+  const ex = astExact(), target = Math.floor(ex);
+  settle(ex);
   const pending = target - claimed;
   const room = MOTION ? Math.max(4, ships.length) : 0;
   if (pending > room) stream(pending - room);
@@ -415,8 +436,8 @@ function mine(e) {
   const sky = $('sky').getBoundingClientRect();
   let local = null;
   if (e && e.clientX) { const p = svgPoint(e); local = { x: p.x - AX, y: p.y - AY }; }
-  // Klicks dürfen dem Fortschritt nur leicht vorauslaufen
-  const a = C.asteroid(S), target = Math.floor(a.frac * blocks.length * 0.97);
+  // Klicks dürfen dem Fortschritt nur leicht vorauslaufen; Blöcke der Schiffe sind tabu (nicht in queue)
+  const target = Math.floor(astExact());
   if (!astBusy && claimed < target + 3) {
     const b = takeBlock(local || { x: -astR, y: 0 });
     if (b) {
@@ -479,18 +500,57 @@ function flash(i) {
   m.classList.remove('flash'); void m.getBBox(); m.classList.add('flash');
 }
 
-// ---- Schiffe: fliegen zum Asteroiden, holen einen Block, bringen ihn zur Station ----
+// ---- Schiffe: arbeiten durchgehend ----
+// Ein Schiff reserviert sofort den nächsten freien Block und lasert ihn. Risse zeigen, wie weit der
+// Ertrag bis zur Fälligkeit des Blocks ist (3 Stufen). Ist er bezahlt, bricht er los und das Schiff
+// bringt ihn zur Station. Danach holt es ohne Pause den nächsten Block.
 const ships = [];
+const LASER = 0.6;                                // Mindestzeit in s, bis ein bezahlter Block losbricht
+// Riss-Pixel je Stufe, relativ zur Blockmitte; Stufe 3 glüht
+const CRACKS = [[[-2, -2], [-1, -1]], [[0, 0], [1, 0], [-2, 1]], [[1, 1], [2, -2], [-1, 2]]];
 function shipCount() {
   const owned = S.b.filter(n => n > 0).length, total = S.b.reduce((a, b) => a + b, 0);
   return Math.min(14, owned + Math.floor(Math.log2(1 + total) / 1.5));
 }
 function dock(sh) { const s = slot(sh.tier); return { x: s.x - 16, y: s.y }; }
+function crackStage(v) { return v >= 2 / 3 ? 3 : v >= 1 / 3 ? 2 : v > 0 ? 1 : 0; }
+function setCrack(b, st) {
+  if (b.stage === st) return;
+  b.stage = st;
+  if (!b.crk) {
+    b.crk = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    b.crk.setAttribute('class', 'crk');
+    $('astbody').appendChild(b.crk);
+  }
+  // Glut durch den Laser, je Stufe stärker, dazu Riss-Pixel
+  let h = st ? `<rect x="${b.x - PX / 2}" y="${b.y - PX / 2}" width="${PX}" height="${PX}" fill="#ffb36b" opacity="${(st * .18).toFixed(2)}"/>` : '';
+  for (let s = 0; s < st; s++) for (const [dx, dy] of CRACKS[s]) h += `<rect x="${b.x + dx * 1.2 - .75}" y="${b.y + dy * 1.2 - .75}" width="1.5" height="1.5" fill="${st === 3 ? '#fff1c9' : '#140c12'}"/>`;
+  b.crk.innerHTML = h;
+  b.el.classList.toggle('mark', st === 3);
+}
+function clearCrack(b) {
+  if (b.crk) { b.crk.remove(); b.crk = null; }
+  b.stage = 0;
+  b.el.classList.remove('mark');
+}
+// Schiff lässt seinen Block los (Asteroid fertig, neuer Asteroid oder Schiff entfällt)
+function releaseShip(sh) {
+  const b = sh.block;
+  if (!b || sh.mode === 'back') return;
+  sh.block = null;
+  if (sh.gen === astGen && !b.gone) {
+    clearCrack(b);
+    if (b.paid) hideBlock(b);
+    else { waiting.splice(waiting.indexOf(b), 1); queue.unshift(b); }
+  }
+  if (sh.mode === 'go' || sh.mode === 'mine') { sh.mode = 'home'; sh.wait = 0.3; }   // wartet vor Ort
+}
+function releaseShips() { ships.forEach(releaseShip); }
 function syncShips() {
   const want = shipCount(), owned = S.b.map((n, i) => n > 0 ? i : -1).filter(i => i >= 0);
-  if (!owned.length) { if (ships.length) { ships.length = 0; $('ships').innerHTML = ''; } return; }
+  if (!owned.length) { if (ships.length) { releaseShips(); ships.length = 0; $('ships').innerHTML = ''; } return; }
   if (ships.length === want) return;
-  while (ships.length > want) ships.pop();
+  while (ships.length > want) releaseShip(ships.pop());
   while (ships.length < want) {
     const tier = owned[ships.length % owned.length], d = slot(tier);
     ships.push({ tier, x: d.x - 16, y: d.y, mode: 'home', t: 0, wait: Math.random() * 1.5, v: 70 + Math.random() * 30, block: null, gen: 0 });
@@ -504,19 +564,38 @@ function startLeg(sh, to, mode) {
   const nx = -(sh.ty - sh.fy) / dist, ny = (sh.tx - sh.fx) / dist, bend = (Math.random() - .5) * dist * .5;
   sh.cx = (sh.fx + sh.tx) / 2 + nx * bend; sh.cy = (sh.fy + sh.ty) / 2 + ny * bend - 10;
 }
+// nächsten Block reservieren; ist schon Ertrag übrig, ist er sofort bezahlt
+function reserve(sh) {
+  if (astBusy || !queue.length) { sh.wait = 0.4; return; }
+  const an = (Math.random() - .5) * Math.PI * .9;                         // verteilt auf die Seite zur Station
+  const b = pickBlock({ x: astR * Math.cos(an), y: astR * Math.sin(an) });
+  if (!b) return;
+  const ex = astExact();
+  b.from = ex; b.prog = 0; b.vis = 0; b.stage = 0; b.paid = false;
+  if (!waiting.length && claimed + 1 <= ex) { b.paid = true; claimed++; }
+  else waiting.push(b);
+  sh.block = b; sh.gen = astGen;
+  const out = 10 / (b.d || 1);
+  startLeg(sh, { x: AX + b.x * (1 + out) + 4, y: AY + b.y * (1 + out) }, 'go');
+}
 function stepShip(sh, dt) {
-  if (sh.mode === 'home') {                        // an der Station: auf Arbeit warten
+  if (sh.mode === 'home') {                        // kurz warten, dann nächsten Block holen
     sh.wait -= dt;
-    if (sh.wait > 0) return;
-    const a = C.asteroid(S), target = Math.floor(a.frac * blocks.length * 0.97);
-    if (astBusy || claimed >= target || !queue.length) { sh.wait = 0.4; return; }
-    // Block reservieren: der äußerste Block, der zur Station zeigt
-    const b = takeBlock({ x: astR, y: -10 + Math.random() * 40 - 20 });
-    if (!b) return;
-    b.el.classList.add('mark');
-    sh.block = b; sh.gen = astGen;
-    const out = 10 / (b.d || 1);
-    startLeg(sh, { x: AX + b.x * (1 + out) + 4, y: AY + b.y * (1 + out) }, 'go');
+    if (sh.wait <= 0) reserve(sh);
+    return;
+  }
+  if (sh.mode === 'mine') {                        // lasern, bis der Block bezahlt ist und losbricht
+    const b = sh.block;
+    if (!b || sh.gen !== astGen) { sh.block = null; sh.mode = 'home'; sh.wait = 0.3; return; }
+    const goal = b.paid ? 1 : Math.min(b.prog, 0.99);
+    b.vis = Math.max(b.vis, Math.min(goal, b.vis + dt / LASER));
+    setCrack(b, crackStage(b.vis));
+    if (b.paid && b.vis >= 1) {
+      clearCrack(b);
+      hideBlock(b);
+      if ($('fx').childElementCount < 6) sparks(AX + b.x, AY + b.y, b.fill);
+      startLeg(sh, dock(sh), 'back');
+    }
     return;
   }
   sh.t = Math.min(1, sh.t + dt / sh.dur);
@@ -524,8 +603,8 @@ function stepShip(sh, dt) {
   sh.x = (1 - u) * (1 - u) * sh.fx + 2 * (1 - u) * u * sh.cx + u * u * sh.tx;
   sh.y = (1 - u) * (1 - u) * sh.fy + 2 * (1 - u) * u * sh.cy + u * u * sh.ty;
   if (sh.t < 1) return;
-  if (sh.mode === 'go') { sh.mode = 'mine'; sh.wait = 0.7; return; }
-  if (sh.mode === 'back') {                        // Ladung abliefern
+  if (sh.mode === 'go') { sh.mode = 'mine'; return; }
+  if (sh.mode === 'back') {                        // Ladung abliefern, gleich weiter
     if (sh.block) flash(sh.tier);
     sh.block = null; sh.mode = 'home'; sh.wait = 0.2;
   }
@@ -533,25 +612,18 @@ function stepShip(sh, dt) {
 function updateShips(dt) {
   const g = $('ships').children;
   ships.forEach((sh, k) => {
-    if (sh.mode === 'mine') {
-      sh.wait -= dt;
-      if (sh.wait <= 0) {
-        const b = sh.block;
-        if (b && sh.gen === astGen && !b.gone) hideBlock(b); else sh.block = null;
-        if (b) b.el.classList.remove('mark');
-        startLeg(sh, dock(sh), 'back');
-      }
-    } else stepShip(sh, dt);
+    stepShip(sh, dt);
     const el = g[k];
     if (!el) return;
     const hull = el.lastChild, beam = el.firstChild, cargo = hull.lastChild;
-    let ang = sh.mode === 'mine' || sh.mode === 'home' ? (sh.mode === 'home' ? 180 : Math.atan2(AY + sh.block.y - sh.y, AX + sh.block.x - sh.x) * 180 / Math.PI)
-      : Math.atan2(sh.ty - sh.fy, sh.tx - sh.fx) * 180 / Math.PI;
+    const lasering = sh.mode === 'mine' && sh.block;
+    const ang = lasering ? Math.atan2(AY + sh.block.y - sh.y, AX + sh.block.x - sh.x) * 180 / Math.PI
+      : sh.mode === 'home' ? 180 : Math.atan2(sh.ty - sh.fy, sh.tx - sh.fx) * 180 / Math.PI;
     hull.setAttribute('transform', `translate(${sh.x.toFixed(1)} ${sh.y.toFixed(1)}) rotate(${ang.toFixed(0)})`);
     const carrying = sh.mode === 'back' && sh.block;
     cargo.setAttribute('visibility', carrying ? 'visible' : 'hidden');
     if (carrying) cargo.setAttribute('fill', sh.block.fill);
-    if (sh.mode === 'mine' && sh.block) {
+    if (lasering) {
       beam.setAttribute('x1', sh.x.toFixed(1)); beam.setAttribute('y1', sh.y.toFixed(1));
       beam.setAttribute('x2', (AX + sh.block.x).toFixed(1)); beam.setAttribute('y2', (AY + sh.block.y).toFixed(1));
       beam.setAttribute('visibility', 'visible');

@@ -38,6 +38,9 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 #astbody .pull{transition:transform .8s ease-in,opacity .8s ease-in;pointer-events:none}
 #astbody .pop2{transition:transform .5s ease-out,opacity .5s ease-out;pointer-events:none}
 #astbody .mark{animation:blink .35s infinite}
+#astbody .crk{pointer-events:none}
+#ships .beam{animation:dash .6s linear infinite,laser .5s ease-in-out infinite alternate}
+@keyframes laser{from{stroke-opacity:.55}to{stroke-opacity:1}}
 .spark{animation:spark .5s ease-out forwards}
 @keyframes spark{to{transform:translate(var(--dx),var(--dy));opacity:0}}
 .mod.flash .hull{animation:flash .4s}
