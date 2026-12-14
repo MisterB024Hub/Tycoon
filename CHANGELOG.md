@@ -2,6 +2,15 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 8 – Schiffe arbeiten durchgehend (14.12.2026)
+- Schiffe warten nicht mehr an der Station: Jedes Schiff holt sich sofort den nächsten Block und lasert ihn
+- Der Block bekommt drei Riss-Stufen und glüht immer stärker; die Risse zeigen, wie viel Ertrag bis zum Losbrechen fehlt
+- Ist der Block bezahlt, bricht er los, das Schiff bringt ihn zur Station und holt ohne Pause den nächsten
+- Klicks beschleunigen die Risse; herausgeschlagen wird immer ein Block, an dem kein Schiff arbeitet
+- Schiffe verteilen sich über die Seite des Asteroiden, die zur Station zeigt, statt an einer Stelle zu kleben
+- Bei „Bewegung reduzieren“ bleibt alles wie bisher; am Ertrag ändert sich nichts
+- Browser-Test prüft, dass Schiffe auch bei wenig Ertrag lasern und Risse entstehen
+
 ## Version 7 – Umzug ins Repository (14.12.2026)
 - Spiel aufgeteilt in `index.html`, `css/style.css`, `js/core.js`, `js/ui.js`
 - Balancing-Simulation (`tools/`), Browser-Test (`tests/`), Konzept (`docs/KONZEPT.md`), Übergabe (`docs/UEBERGABE.md`) und `CLAUDE.md` hinzugefügt
