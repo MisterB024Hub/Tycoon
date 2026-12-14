@@ -15,6 +15,10 @@ Teil B ist der Verlauf des ursprünglichen Chats zum Nachschlagen.
 - Kleine Schritte: eine Funktion pro Commit, aussagekräftige Commit-Nachrichten auf Deutsch.
 - Nach jeder umgesetzten Änderung `CHANGELOG.md` ergänzen (neueste Version oben) und bei
   Design-Änderungen `docs/KONZEPT.md` anpassen.
+- **Jeder Commit ist eine neue Version:** `SPIELVERSION` in `js/core.js` um 1 erhöhen (mit Datum) und in
+  `CHANGELOG.md` oben `## Version X – Titel (TT.MM.JJJJ)` eintragen. Der Browser-Test prüft, dass beides passt.
+  Ändert ein Commit nur Dokumente und wäre eigentlich keine neue Version, vorher beim Nutzer nachfragen.
+  `VERSION` in `core.js` ist das Spielstand-Format und wird dabei nicht erhöht.
 
 ## Leitregeln fürs Spieldesign
 1. **Nie zäh, nie nur warten.** Ein lohnendes Ziel ist immer höchstens wenige Minuten entfernt.

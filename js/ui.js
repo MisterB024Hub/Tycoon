@@ -265,6 +265,7 @@ function renderStats() {
     ['Globaler Multiplikator', '×' + f(C.globalMult(S))], ['Flotten-Bonus', '×' + Math.pow(2, C.fleetLevel(S))], ['Offline-Ertrag', Math.round(C.offlineEff(S) * 100) + '% bis ' + C.offlineCap(S) / 3600 + ' h'],
   ];
   $('stats').innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
+  $('version').textContent = `Version ${C.SPIELVERSION.nr} · ${C.SPIELVERSION.datum}`;
   $('notation').textContent = 'Zahlen: ' + (S.opt.notation === 'sci' ? 'wissenschaftlich' : 'deutsch');
 }
 $('notation').addEventListener('click', () => { S.opt.notation = S.opt.notation === 'sci' ? 'de' : 'sci'; upKey = ''; render(true); });
