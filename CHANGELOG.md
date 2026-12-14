@@ -2,6 +2,10 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 9 – Versionsanzeige (14.12.2026)
+- Im Statistik-Tab steht unten „Version X · Datum“
+- Ab jetzt bekommt jeder Commit eine neue Version; der Browser-Test prüft, dass Anzeige und Änderungsprotokoll übereinstimmen
+
 ## Version 8 – Schiffe arbeiten durchgehend (14.12.2026)
 - Schiffe warten nicht mehr an der Station: Jedes Schiff holt sich sofort den nächsten Block und lasert ihn
 - Der Block bekommt drei Riss-Stufen und glüht immer stärker; die Risse zeigen, wie viel Ertrag bis zum Losbrechen fehlt

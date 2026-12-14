@@ -2,7 +2,9 @@
 const Core = (function () {
   'use strict';
 
-  const VERSION = 1;
+  const VERSION = 1;                                   // Version des Spielstand-Formats – nicht erhöhen
+  // Spielversion für die Anzeige: bei jedem Commit um 1 erhöhen, passend zu CHANGELOG.md
+  const SPIELVERSION = { nr: 9, datum: '14.12.2026' };
   const TIER = { c0: 15, cm: 15, p0: 0.5, pm: 6 };
   const BAL = { bUpBase: 2, bUpStep: 2, gUpBase: 1e4, gUpStep: 100, dustDiv: 1e9, dustExp: 0.22, dustK: 1.5, dustBonus: 0.1, glanzMul: 1.25, glanzScale: 2 };
   if (typeof process !== 'undefined' && process.env && process.env.BAL) Object.assign(BAL, JSON.parse(process.env.BAL));
@@ -432,7 +434,7 @@ const Core = (function () {
   }
 
   return {
-    VERSION, BAL, TIER, AST, AST_TYPES, asteroid, BUILDINGS, UPGRADES, UPG_BY_ID, TALENTS, TAL_BY_ID, ACHIEVEMENTS, ACH_BY_ID, FLEET, DUST_BONUS, ACH_BONUS,
+    VERSION, SPIELVERSION, BAL, TIER, AST, AST_TYPES, asteroid, BUILDINGS, UPGRADES, UPG_BY_ID, TALENTS, TAL_BY_ID, ACHIEVEMENTS, ACH_BY_ID, FLEET, DUST_BONUS, ACH_BONUS,
     newState, lv, income, buildingIncome, buildingMult, globalMult, msFactor, fleetLevel,
     milestonesReached, nextMilestone, prevMilestone, cost, maxBuy, buyAmount, buy, buyUpgrade, upgradeAvailable, visibleUpgrades,
     click, clickValue, buyTalent, talentCost, dustGain, earnForNextDust, upMults, prestige, bestBuilding, automate,

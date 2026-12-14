@@ -8,6 +8,7 @@ Ausführen (im Projektordner):  python tests/test_spiel.py
 """
 import json
 import pathlib
+import re
 import sys
 from playwright.sync_api import sync_playwright
 
@@ -75,7 +76,11 @@ with sync_playwright() as p:
     q.click('#prestige'); q.wait_for_timeout(200)
     q.click('#mbtns .pri'); q.wait_for_timeout(800)
     check(q.inner_text('#dustv') != vorher, 'Prestige gibt Sternenstaub')
-    q.click('[data-tab="opt"]'); q.click('#exp'); q.wait_for_timeout(200)
+    q.click('[data-tab="opt"]')
+    kopf = re.search(r'^## Version (\d+) .*\((\d\d\.\d\d\.\d{4})', (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), re.M)
+    soll = f'Version {kopf.group(1)} · {kopf.group(2)}' if kopf else '(keine Version im CHANGELOG gefunden)'
+    check(q.inner_text('#version') == soll, f'Versionsanzeige passt zu CHANGELOG.md ({soll})')
+    q.click('#exp'); q.wait_for_timeout(200)
     check(len(q.input_value('#code')) > 100, 'Export-Code wird erzeugt')
     q.click('#imp'); q.wait_for_timeout(200); q.click('#mbtns .pri'); q.wait_for_timeout(300)
     check('importiert' in q.inner_text('#codemsg'), 'Import funktioniert')
