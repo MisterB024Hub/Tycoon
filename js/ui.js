@@ -710,7 +710,7 @@ let comet = null, cometAt = performance.now() + cometWait();
 function cometPos(u) { return { x: 420 - u * 460, y: 30 + u * 70 + Math.sin(u * Math.PI) * 20 }; }
 function stepComet(now) {
   if (!comet) {
-    if (now >= cometAt && !$('modal').classList.contains('on')) {
+    if (now >= cometAt && !baseOn && !$('modal').classList.contains('on')) {   // nur in der Asteroiden-Ansicht
       comet = { t0: now, kind: Math.random() < .5 ? 'credits' : 'boost', from: null };
       $('comet').setAttribute('visibility', 'visible');
       if (S.stats.comets < 3) toast('<b>Ein Komet!</b> Klick ihn an, bevor die Station ihn einfängt.');
@@ -758,6 +758,7 @@ function frame(now) {
   lastFrame = now;
   if (MOTION && !document.hidden) updateShips(dt);
   if (!document.hidden) stepComet(performance.now());
+  if (baseOn && MOTION && !document.hidden) moveItems(performance.now());
   requestAnimationFrame(frame);
 }
 
@@ -794,11 +795,125 @@ function renderScene() {
   const left = C.boostLeft(S);
   $('boost').textContent = left > 0 ? `Kometen-Schub: ×${C.COMET.boost} Ertrag · noch ${Math.ceil(left)} s` : '';
   renderLook();
+  renderBase();
   renderStation();
   syncShips();
   renderAsteroid();
   renderDyson();
 }
+
+// ---------- Basis-Ansicht: Produktionskette auf einer Plattform ----------
+// Maschinen in Schlangenlinie (4 Spalten, 3 Reihen), verbunden durch Bänder. Jede Maschine gibt eine
+// eigene Warenform aus; mehr Gebäude = mehr Waren auf dem Band (höchstens 4). Meilensteine: Lichter, Anbauten.
+const BCOL = ['#e0956a', '#62e3d8', '#ffd166', '#e9a7ff', '#7bd88f', '#ff8f6b', '#8fb0f0', '#9fe8ff', '#f3b48d', '#c49aff'];
+const GOODS = ['Erz', 'Eisenerz', 'Metall', 'Fracht', 'Barren', 'Bauteile', 'Schiffe', 'Energie', 'Sternmaterie', 'Raumzeit'];
+const BPOS = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [2, 1], [1, 1], [0, 1], [0, 2], [1, 2]];
+const BGX = 88, BGY = 84, BX = 68, BY = 100;
+const bpos = k => ({ x: BX + BPOS[k][0] * BGX, y: BY + BPOS[k][1] * BGY });
+const bsize = k => 20 + Math.min(6, C.milestonesReached(S.b[k])) * 1.2;   // halbe Kantenlänge
+let baseOn = false, baseKey = '', belts = [];
+// Warenform eines Gebäudes, um (0,0) gezeichnet
+function good(k, s) {
+  const c = BCOL[k], r = 3.2 * (s || 1), R = (r * 1.3).toFixed(1);
+  switch (k % 5) {
+    case 0: return `<circle r="${r}" fill="${c}"/>`;
+    case 1: return `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" fill="${c}"/>`;
+    case 2: return `<path d="M0 -${R}L${R} 0L0 ${R}L-${R} 0Z" fill="${c}"/>`;
+    case 3: return `<path d="M0 -${R}L${(r * 1.2).toFixed(1)} ${r}L${(-r * 1.2).toFixed(1)} ${r}Z" fill="${c}"/>`;
+    default: return `<path d="M${-r} ${-r / 2}L0 ${-r * 1.2}L${r} ${-r / 2}L${r} ${r / 2}L0 ${r * 1.2}L${-r} ${r / 2}Z" fill="${c}"/>`;
+  }
+}
+function renderBase() {
+  if (!baseOn) return;
+  const mt = C.maxTier(S);
+  const key = S.b.map(n => n ? Math.min(6, C.milestonesReached(n)) + ':' + Math.min(4, 1 + Math.floor(Math.log10(n + 1))) : '-').join() + '|' + mt;
+  // Kurzinfo: Anzahl Gebäude und die letzten Stufen der Kette
+  const built = S.b.filter(n => n > 0).length;
+  $('bname').textContent = `Basis · ${built} Gebäude`;
+  const chain = GOODS.filter((_, k) => S.b[k] > 0);
+  $('bchain').textContent = chain.length ? (chain.length > 3 ? '… → ' : '') + chain.slice(-3).join(' → ') : 'Kaufe eine Schürfdrohne';
+  if (key === baseKey) return;
+  baseKey = key;
+  let h = '';
+  const r = rng(99);
+  for (let k = 0; k < 60; k++) h += `<circle cx="${(r() * 400).toFixed(0)}" cy="${(r() * 330).toFixed(0)}" r="${(r() * .9 + .3).toFixed(1)}" fill="#fff" opacity=".35"/>`;
+  // schwebende Plattform mit Raster
+  h += `<rect x="22" y="68" width="356" height="244" rx="14" fill="#1e1624"/><rect x="22" y="64" width="356" height="244" rx="14" fill="#2b2031" stroke="#3e3047"/>`;
+  for (let x = 32; x < 372; x += 13) h += `<path d="M${x} 70V302" stroke="#34283b" stroke-width=".6"/>`;
+  for (let y = 76; y < 304; y += 13) h += `<path d="M28 ${y}H372" stroke="#34283b" stroke-width=".6"/>`;
+  // Bänder zwischen aufeinanderfolgenden Gebäuden; Waren nur, wenn beide gebaut sind
+  belts = [];
+  let items = '';
+  for (let k = 0; k < 9; k++) {
+    const a = bpos(k), b = bpos(k + 1), on = S.b[k] > 0 && S.b[k + 1] > 0;
+    h += `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${on ? '#4a3a52' : '#3a2c40'}" stroke-width="11" stroke-linecap="round"/>`;
+    if (!on) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    for (let t = 24; t < len - 22; t += 10) {                 // Pfeile in Laufrichtung
+      const px = a.x + ux * t, py = a.y + uy * t;
+      h += `<path d="M${(px - ux * 2 - uy * 3).toFixed(1)} ${(py - uy * 2 + ux * 3).toFixed(1)}L${(px + ux * 1).toFixed(1)} ${(py + uy * 1).toFixed(1)}L${(px - ux * 2 + uy * 3).toFixed(1)} ${(py - uy * 2 - ux * 3).toFixed(1)}" fill="none" stroke="#5c4a66" stroke-width="1"/>`;
+    }
+    const sa = bsize(k), sb = bsize(k + 1);
+    const belt = { x0: a.x + ux * sa, y0: a.y + uy * sa, x1: b.x - ux * sb, y1: b.y - uy * sb, n: Math.min(4, 1 + Math.floor(Math.log10(S.b[k] + 1))), first: 0 };
+    belt.len = Math.hypot(belt.x1 - belt.x0, belt.y1 - belt.y0);
+    belt.first = belts.reduce((s, q) => s + q.n, 0);
+    belts.push(belt);
+    for (let i = 0; i < belt.n; i++) items += `<g class="item">${good(k)}</g>`;
+  }
+  // Maschinen; Beschriftungen kommen zuletzt, damit Waren sie nicht überdecken
+  let labels = '';
+  for (let k = 0; k < 10; k++) {
+    const { x, y } = bpos(k), c = BCOL[k], name = C.BUILDINGS[k].name;
+    if (k >= mt || !S.b[k]) {                                  // Bauplatz bzw. in dieser Galaxie gesperrt
+      h += `<rect x="${x - 20}" y="${y - 20}" width="40" height="40" rx="7" fill="none" stroke="${k >= mt ? '#8a4a5a' : '#6d5e68'}" stroke-dasharray="4 3"/>
+        <text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" fill="#6d5e68" font-family="Inter,sans-serif">${k >= mt ? 'gesperrt' : 'Bauplatz'}</text>`;
+      continue;
+    }
+    const ms = Math.min(6, C.milestonesReached(S.b[k])), s = bsize(k);
+    let g = `<rect x="${-s}" y="${-s + 3}" width="${2 * s}" height="${2 * s}" rx="8" fill="#120c16" opacity=".6"/>
+      <rect class="frame" x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" rx="8" fill="#3a2c40" stroke="${c}" stroke-width="1.6"/>
+      <rect x="${-s + 5}" y="${-s + 5}" width="${2 * s - 10}" height="${2 * s - 10}" rx="5" fill="#241a2a"/>
+      <circle r="${(s * .42).toFixed(1)}" fill="none" stroke="${c}" stroke-width="2.4" opacity=".9"/>${good(k, 1.3)}`;
+    for (let m = 0; m < ms; m++) g += `<circle cx="${-s + 7 + m * 6}" cy="${s - 4}" r="1.6" fill="${m % 2 ? '#62e3d8' : '#ffd166'}"${MOTION ? ` class="blink" style="animation-delay:${(m * .3).toFixed(1)}s"` : ''}/>`;
+    if (ms >= 3) g += `<rect x="${s - 2}" y="-8" width="6" height="16" rx="2" fill="${c}" opacity=".7"/>`;      // Anbau
+    if (ms >= 5) g += `<rect x="-8" y="${-s - 4}" width="16" height="6" rx="2" fill="${c}" opacity=".7"/>`;     // zweiter Anbau
+    h += `<g class="mach" data-i="${k}" role="button" tabindex="0" aria-label="${esc(name)}: ${S.b[k]} Stück, zum Gebäude springen" transform="translate(${x} ${y})">${g}</g>`;
+    labels += `<text x="${x}" y="${y - s - 5}" text-anchor="middle" font-size="7.5" fill="#cdbcc7" stroke="#2b2031" stroke-width="2.5" paint-order="stroke" font-family="Inter,sans-serif" pointer-events="none">${esc(name)} · ${f(S.b[k])}</text>`;
+  }
+  $('base').innerHTML = h + `<g id="bitems">${items}</g>` + labels;
+  moveItems(performance.now());
+}
+// Waren wandern über die Bänder (ohne Bewegung: feste Abstände)
+function moveItems(now) {
+  const els = $('bitems') ? $('bitems').children : [];
+  for (const b of belts) {
+    const shift = MOTION ? (now / 1000 * 22 / b.len) % 1 : 0;
+    for (let i = 0; i < b.n; i++) {
+      const u = (i / b.n + shift) % 1, el = els[b.first + i];
+      if (el) el.setAttribute('transform', `translate(${(b.x0 + (b.x1 - b.x0) * u).toFixed(1)} ${(b.y0 + (b.y1 - b.y0) * u).toFixed(1)})`);
+    }
+  }
+}
+function setView(base) {
+  baseOn = base;
+  $('sky').classList.toggle('base', base);
+  $('vast').setAttribute('aria-pressed', String(!base));
+  $('vbase').setAttribute('aria-pressed', String(base));
+  baseKey = '';
+  renderBase();
+}
+$('vast').addEventListener('click', () => setView(false));
+$('vbase').addEventListener('click', () => setView(true));
+// Maschine antippen: zum Gebäude in der Liste springen
+function jumpTo(el) {
+  const i = +el.dataset.i;
+  openTab('bau');
+  const row = $('bld' + i);
+  row.scrollIntoView({ block: 'center', behavior: MOTION ? 'smooth' : 'auto' });
+  row.classList.remove('pulse'); void row.offsetWidth; row.classList.add('pulse');
+}
+$('base').addEventListener('click', e => { const m = e.target.closest('.mach'); if (m) jumpTo(m); });
+$('base').addEventListener('keydown', e => { const m = e.target.closest('.mach'); if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); jumpTo(m); } });
 
 // ---------- Galaxie-Karte ----------
 const GAL_NAMES = ['Velora', 'Kathis', 'Orvane', 'Zentha', 'Lyrax', 'Draveth', 'Sunari', 'Nevos', 'Aribo', 'Thalos', 'Mirak', 'Quessa', 'Ishtra', 'Calyx', 'Yrvane', 'Selphis', 'Okaru', 'Pheron', 'Vashti', 'Elunor', 'Tarkis', 'Nymeris', 'Xolara', 'Brevan'];

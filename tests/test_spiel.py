@@ -176,6 +176,26 @@ with sync_playwright() as p:
     check(r.evaluate("document.querySelectorAll('#ships > g').length") > 0, 'Schiffe fliegen')
     r.screenshot(path=str(SHOTS / 'spaet.png'))
 
+    # 3b. Basis-Ansicht: umschalten, Maschinen je gebautem Gebäude, Waren bewegen sich, Antippen springt zum Gebäude
+    r.keyboard.press('Escape')
+    check(not r.is_visible('#base') and r.is_visible('#scene'), 'Start in der Asteroiden-Ansicht')
+    r.click('#vbase'); r.wait_for_timeout(300)
+    check(r.is_visible('#base') and not r.is_visible('#scene'), 'Umschalter zeigt die Basis')
+    check(r.locator('#base .mach').count() == 10, 'Basis zeigt eine Maschine je gebautem Gebäude')
+    vorher = r.get_attribute('#bitems > g', 'transform')
+    r.wait_for_timeout(600)
+    check(r.locator('#bitems > g').count() > 0 and r.get_attribute('#bitems > g', 'transform') != vorher, 'Waren laufen über die Bänder')
+    r.locator('.sky').screenshot(path=str(SHOTS / 'basis.png'))
+    r.click('#base .mach[data-i="4"]', force=True); r.wait_for_timeout(300)
+    check(r.is_visible('#bld4') and 'pulse' in r.get_attribute('#bld4', 'class'), 'Maschine antippen springt zum Gebäude')
+    r.reload(); r.wait_for_timeout(800)
+    check(r.is_visible('#scene') and not r.is_visible('#base'), 'Nach dem Neuladen wieder Asteroiden-Ansicht')
+    r.close()
+    fruh = mit_spielstand(br, early, viewport={'width': 1280, 'height': 860})
+    fruh.keyboard.press('Escape'); fruh.click('#vbase'); fruh.wait_for_timeout(300)
+    check(fruh.locator('#base .mach').count() == 1 and 'Bauplatz' in fruh.text_content('#base'), 'Basis am Anfang: eine Maschine, Rest Bauplätze')
+    fruh.close()
+
     # 4. Handy-Ansicht: nichts ragt über den Rand, Hinweise blockieren nichts
     m = mit_spielstand(br, state, viewport={'width': 390, 'height': 844})
     m.keyboard.press('Escape')

@@ -58,6 +58,23 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .astinfo span{color:#62e3d8}
 .pop{position:absolute;font:700 18px Oxanium,sans-serif;color:#ffd166;pointer-events:none;animation:pop 1s ease-out forwards;text-shadow:0 2px 6px #000}
 @keyframes pop{to{transform:translateY(-70px);opacity:0}}
+/* Umschalter Asteroid | Basis und Basis-Ansicht */
+.views{position:absolute;right:10px;top:10px;display:flex;background:#2b2031;border-radius:10px;padding:3px;z-index:2}
+.views button{all:unset;cursor:pointer;padding:5px 10px;border-radius:8px;font:600 12px Inter,sans-serif;color:#a8959f}
+.views button[aria-pressed=true]{background:#f1e8ef;color:#120c16}
+.views button:focus-visible{outline:2px solid #62e3d8}
+#base{display:none}
+.sky.base #base{display:block}
+.sky.base #scene,.sky.base #hint,.sky.base #astname,.sky.base .astinfo .bar,.sky.base #astbonus{display:none}
+.sky:not(.base) .bonly{display:none}
+#bchain{color:#62e3d8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sky.base #galrule{display:none}
+.sky.base .astinfo{width:min(300px,58%)}
+#base .mach{cursor:pointer}
+#base .mach:hover .frame,#base .mach:focus-visible .frame{stroke-width:2.6}
+#base .mach:focus{outline:none}
+.bld.pulse{animation:pulse 1.2s ease-out}
+@keyframes pulse{0%,40%{box-shadow:0 0 0 3px #62e3d8}100%{box-shadow:0 0 0 3px transparent}}
 .hint{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);padding:3px 10px;border-radius:20px;background:rgba(18,12,22,.75);font-size:13px;color:#cdbcc7;white-space:nowrap}
 .goal{padding:14px 16px;border-top:1px solid #3a2c40;display:grid;gap:10px}
 .goal h3{margin:0;font-size:13px;font-weight:500;color:#a8959f;font-family:Inter,sans-serif}

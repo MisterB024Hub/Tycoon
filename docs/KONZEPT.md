@@ -87,11 +87,14 @@ Fabrik-Aufbauspielen (Vorbild: Builderment), in denen man seine Produktion wachs
     ihn per Traktorstrahl mit einem Viertel der Belohnung (Idle-Spieler gehen nicht leer aus).
   - Balancing: erste Galaxie aktiv 15 min statt 17 (Untergrenze des Ziels), Staub am Ende etwa ×1,5–2, Lauflängen unverändert.
 
-**Die Basis wächst wie eine Fabrik (neu)**
-- Basis-Ansicht auf einem Raster, die mit jedem Gebäude Fläche dazugewinnt.
-- Jedes Gebäude ist ein eigenes Pixel-Bauwerk; Meilensteine bauen es sichtbar aus.
-- Sichtbare Produktionskette: Erz → Raffinerie → Schmelze → Werft, verbunden durch Transportbänder oder Schiffsrouten. Mehr Ertrag = dichterer Warenfluss.
-- Szene zwischen „Asteroid“ und „Basis“ umschaltbar oder auf großen Bildschirmen nebeneinander.
+**Die Basis wächst wie eine Fabrik** (umgesetzt in Version 15)
+- Draufsicht auf eine schwebende Plattform mit Raster, Stil angelehnt an Fabrikspiele wie shapez 2, in den Farben des Spiels.
+- Jedes Gebäude ist eine Maschine in eigener Farbe mit eigener Warenform (Kreis, Quadrat, Raute, Dreieck, Sechseck). Nicht gebaute Gebäude sind gestrichelte Bauplätze, in der Galaxie gesperrte heißen „gesperrt“.
+- Die Maschinen stehen in einer Schlangenlinie und sind durch Transportbänder verbunden. Die Waren laufen über die Bänder; je mehr Gebäude einer Sorte, desto mehr Waren (1 bis höchstens 4 pro Band, wegen der Leistung auf dem Handy).
+- Meilensteine bauen die Maschine sichtbar aus: Sie wird größer, bekommt Lichter und ab Meilenstein 3 und 5 Anbauten.
+- Antippen einer Maschine springt im Tab „Gebäude“ zu diesem Gebäude.
+- Umschalter „Asteroid | Basis“ oben rechts in der Szene. Das Spiel startet immer in der Asteroiden-Ansicht.
+- Kometen erscheinen nur in der Asteroiden-Ansicht.
 
 **Je Zeitalter eine neue Welt**
 - Zeitalter 2: Schwarzes Loch, um das Materie in Spiralen kreist; die Basis wird zur Orbitalstation.
@@ -124,7 +127,7 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 - [x] 1. Schiffe arbeiten durchgehend (Laser und Riss-Stufen)
 - [x] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
 - [x] 3. Galaxie-Wahl nach jedem Prestige
-- [ ] 4. Basis-Ansicht mit sichtbarer Produktionskette
+- [x] 4. Basis-Ansicht mit sichtbarer Produktionskette
 - [x] 5. Seltene Asteroiden und Kometen
 - [ ] 6. Talentbaum mit Pfaden (Aktiv, Idle, Industrie)
 - [ ] 7. Expeditionen und Artefakte
@@ -134,8 +137,6 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 - [ ] 11. Zeitalter 3 und 4 (Konzept vorher verfeinern)
 
 ## Offene Fragen
-- Basis-Ansicht: Transportbänder (Fabrik-Stil) oder Schiffsrouten?
-- Basis und Asteroid: umschaltbar oder nebeneinander?
 - Talentbaum: Pfade jederzeit gegen Staub neu verteilbar?
 - Expeditionen: eigene Schiffe abziehen oder eigene Expeditionsschiffe?
 - Singularität: Forschung als Baum oder als Liste mit Stufen?

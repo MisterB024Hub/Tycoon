@@ -2,6 +2,14 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 15 – Basis-Ansicht (16.12.2026)
+- Neuer Umschalter „Asteroid | Basis“ oben rechts in der Szene; das Spiel startet immer in der Asteroiden-Ansicht
+- Die Basis zeigt die Produktionskette von oben: jedes Gebäude als Maschine auf einer Plattform, verbunden durch Transportbänder, auf denen die Waren laufen
+- Je mehr Gebäude einer Sorte, desto mehr Waren auf dem Band (höchstens 4); Meilensteine bauen die Maschinen aus (größer, Lichter, Anbauten)
+- Noch nicht gebaute Gebäude sind Bauplätze; Maschine antippen springt zum Gebäude in der Liste
+- Kometen erscheinen nur in der Asteroiden-Ansicht
+- Browser-Test prüft Umschalten, Maschinen, Warenfluss, Sprung zum Gebäude und den Start in der Asteroiden-Ansicht
+
 ## Version 14 – Kometen-Schweif (16.12.2026)
 - Der Schweif des Kometen zeigt jetzt immer entgegen der Flugrichtung, auch wenn die Station ihn heranzieht
 
