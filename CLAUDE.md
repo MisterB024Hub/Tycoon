@@ -47,7 +47,8 @@ Die messbaren Tempo-Ziele stehen in `docs/KONZEPT.md` unter „Tempo-Regeln“.
 ## Prüfen vor jedem Commit
 1. `node tools/sim.js 5 8` (aktiver Spieler) und `node tools/sim.js 60 4` (gelegentlicher Spieler):
    Spalten = Lauf-Nr., Minuten, Staub-Gewinn, Staub gesamt, längste Pause ohne Kauf (s).
-   Mit den Tempo-Zielen im Konzept vergleichen.
+   Mit den Tempo-Zielen im Konzept vergleichen. Galaxie-Wahl: `GAL=zufall` (Standard), `GAL=aus` oder
+   `GAL=<id>` (immer diese Galaxie); Werte zum Ausprobieren mit `TUNE='{"kristall":{"ms":1.1}}'`.
 2. `python tests/test_spiel.py` – muss „Alles in Ordnung.“ melden. Screenshots in
    `tests/screenshots/` ansehen, wenn sich etwas an der Optik geändert hat.
 3. Keine Fehler in der Browser-Konsole.

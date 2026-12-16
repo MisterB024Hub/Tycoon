@@ -4,7 +4,7 @@ const Core = (function () {
 
   const VERSION = 1;                                   // Version des Spielstand-Formats – nicht erhöhen
   // Spielversion für die Anzeige: bei jedem Commit um 1 erhöhen, passend zu CHANGELOG.md
-  const SPIELVERSION = { nr: 10, datum: '16.12.2026' };
+  const SPIELVERSION = { nr: 11, datum: '16.12.2026' };
   const TIER = { c0: 15, cm: 15, p0: 0.5, pm: 6 };
   const BAL = { bUpBase: 2, bUpStep: 2, gUpBase: 1e4, gUpStep: 100, dustDiv: 1e9, dustExp: 0.22, dustK: 1.5, dustBonus: 0.1, glanzMul: 1.25, glanzScale: 2 };
   if (typeof process !== 'undefined' && process.env && process.env.BAL) Object.assign(BAL, JSON.parse(process.env.BAL));
@@ -130,11 +130,38 @@ const Core = (function () {
     { name: 'Dunkle Materie', c: ['#2b2438', '#3e3450', '#1c1726'], ore: '#62e3d8' },
   ];
   function asteroid(s) {
-    const e = s.runEarn;
-    const level = e < AST.h0 ? 0 : Math.floor(Math.log10(e / AST.h0) / Math.log10(AST.step)) + 1;
-    const prev = level ? AST.h0 * Math.pow(AST.step, level - 1) : 0;
-    const next = AST.h0 * Math.pow(AST.step, level);
-    return { level, frac: Math.max(0, Math.min(1, (e - prev) / (next - prev))), next, type: AST_TYPES[level % AST_TYPES.length], round: Math.floor(level / AST_TYPES.length) };
+    const e = s.runEarn, g = galaxy(s), step = g.astStep || AST.step;
+    const level = e < AST.h0 ? 0 : Math.floor(Math.log10(e / AST.h0) / Math.log10(step)) + 1;
+    const prev = level ? AST.h0 * Math.pow(step, level - 1) : 0;
+    const next = AST.h0 * Math.pow(step, level);
+    return { level, bonus: g.astBonus || AST.bonus, frac: Math.max(0, Math.min(1, (e - prev) / (next - prev))), next, type: AST_TYPES[level % AST_TYPES.length], round: Math.floor(level / AST_TYPES.length) };
+  }
+
+  // ---------- Galaxie-Typen ----------
+  // Nach jedem Prestige wählt man aus 3 zufälligen Galaxien. Jede hat einen Vor- und einen Nachteil.
+  // Faktoren: inc = Ertrag, click = Klickwert, cost = Gebäudepreise, dust = Sternenstaub,
+  // offline = Offline-Ertrag und -Zeit, ms = Meilenstein-Faktor, astStep/astBonus = Asteroiden,
+  // maxTier = Zahl der kaufbaren Gebäude. need = ab dem wievielten Prestige die Galaxie angeboten wird.
+  // c = Nebelfarben der Szene, dot = Farbe auf der Galaxie-Karte
+  const GALAXIES = [
+    { id: 'normal',   name: 'Heimatgalaxie', rule: 'Keine Besonderheiten', need: Infinity, c: ['#5a2a4d', '#1d4a52'], dot: '#a8959f' },
+    { id: 'erz',      name: 'Erzreich',      rule: 'Klicks ×5, aber Gebäude −20 % Ertrag', need: 1, click: 5, inc: 0.8, c: ['#6b3a1c', '#4a2a12'], dot: '#e0956a' },
+    { id: 'still',    name: 'Stille Weiten', rule: 'Offline-Ertrag ×1,5 (max. 100 %) und 50 % längere Offline-Zeit, aber Klicks −50 %', need: 1, offline: 1.5, click: 0.5, c: ['#1d3a6a', '#12304a'], dot: '#62e3d8' },
+    { id: 'jung',     name: 'Junge Galaxie', rule: 'Gebäude 50 % günstiger, aber −10 % Sternenstaub', need: 1, cost: 0.5, dust: 0.9, c: ['#2a5a3a', '#1d4a3a'], dot: '#7bd88f' },
+    { id: 'truemmer', name: 'Trümmerfeld',   rule: 'Asteroiden geben +10 % statt +5 %, halten aber doppelt so viel Erz', need: 1, astBonus: 0.1, astStep: 20, c: ['#4a4038', '#2e2a24'], dot: '#d9b8a3' },
+    { id: 'sturm',    name: 'Sturmnebel',    rule: 'Ertrag ×0,6, dafür Sternenstaub ×1,6', need: 5, inc: 0.6, dust: 1.6, c: ['#5a1d3a', '#3a1d5a'], dot: '#ff6b8b' },
+    { id: 'kristall', name: 'Kristallnebel', rule: 'Meilensteine ×2,1 statt ×2, aber nur die ersten 6 Gebäude', need: 10, ms: 1.05, maxTier: 6, c: ['#4a2a7a', '#2a3a7a'], dot: '#e9a7ff' },
+  ];
+  const GAL_BY_ID = Object.fromEntries(GALAXIES.map(g => [g.id, g]));
+  function galaxy(s) { return GAL_BY_ID[s.galaxy] || GALAXIES[0]; }
+  function maxTier(s) { return galaxy(s).maxTier || BUILDINGS.length; }
+  // die 3 Galaxien, die beim nächsten Prestige zur Wahl stehen (fest pro Prestige, kein Neu-Würfeln)
+  function galaxyOffers(s) {
+    const pool = GALAXIES.filter(g => g.need <= s.stats.prestiges + 1);
+    let x = (s.seed + s.stats.prestiges * 7919) % 2147483647 || 1;
+    const r = () => (x = (x * 16807) % 2147483647) / 2147483647;
+    for (let k = pool.length - 1; k > 0; k--) { const j = Math.floor(r() * (k + 1)); [pool[k], pool[j]] = [pool[j], pool[k]]; }
+    return pool.slice(0, 3).map(g => g.id);
   }
   const ACH_BY_ID = Object.fromEntries(ACHIEVEMENTS.map(a => [a.id, a]));
 
@@ -155,17 +182,20 @@ const Core = (function () {
       stats: { clicks: 0, prestiges: 0, playTime: 0, runTime: 0, bestRun: 0, fastest: 0, clickEarn: 0 },
       last: Date.now(),
       opt: { buy: 1, notation: 'de' },
+      galaxy: 'normal',   // Galaxie-Typ dieses Laufs
+      galHist: [],        // Galaxie-Typen der letzten Läufe (für die Karte)
+      seed: Math.floor(Math.random() * 2e9) + 1,   // für die Galaxie-Angebote
     };
   }
 
   function lv(s, id) { return s.tal[id] || 0; }
 
   // ---------- Multiplikatoren ----------
-  function msFactor(s) { return 2 + 0.1 * lv(s, 'meilen'); }
-  function costMult(s) { return 1 - 0.04 * lv(s, 'effizienz'); }
+  function msFactor(s) { return (2 + 0.1 * lv(s, 'meilen')) * (galaxy(s).ms || 1); }
+  function costMult(s) { return (1 - 0.04 * lv(s, 'effizienz')) * (galaxy(s).cost || 1); }
 
   function fleetLevel(s) {
-    const m = Math.min(...s.b);
+    const m = Math.min(...s.b.slice(0, maxTier(s)));   // nur Gebäude, die es in dieser Galaxie gibt
     let n = 0;
     for (const f of FLEET) if (m >= f) n++;
     return n;
@@ -190,7 +220,9 @@ const Core = (function () {
     m *= BAL.glanzMul ? Math.pow(BAL.glanzMul, lv(s, 'glanz')) : 1 + 0.5 * lv(s, 'glanz');
     m *= 1 + ACH_BONUS * Object.keys(s.ach).length;
     m *= Math.pow(2, fleetLevel(s));
-    m *= 1 + AST.bonus * asteroid(s).level;
+    const a = asteroid(s);
+    m *= 1 + a.bonus * a.level;
+    m *= galaxy(s).inc || 1;
     return m * um.g;
   }
 
@@ -213,7 +245,7 @@ const Core = (function () {
   }
 
   function clickPct(s) { return upMults(s).c + 0.05 * lv(s, 'klick'); }
-  function clickValue(s) { return 1 + 0.1 * s.b[0] + income(s) * clickPct(s); }
+  function clickValue(s) { return (1 + 0.1 * s.b[0] + income(s) * clickPct(s)) * (galaxy(s).click || 1); }
 
   // ---------- Kosten ----------
   function cost(s, i, n) {
@@ -237,7 +269,7 @@ const Core = (function () {
 
   // ---------- Aktionen ----------
   function buy(s, i, n) {
-    if (n <= 0) return false;
+    if (n <= 0 || i >= maxTier(s)) return false;
     const c = cost(s, i, n);
     if (c > s.cr) return false;
     s.cr -= c;
@@ -291,7 +323,7 @@ const Core = (function () {
   }
 
   // ---------- Prestige ----------
-  function dustMult(s) { return 1 + 0.1 * lv(s, 'staub'); }
+  function dustMult(s) { return (1 + 0.1 * lv(s, 'staub')) * (galaxy(s).dust || 1); }
   function dustGain(s) { return Math.floor(dustFromEarnings(s.runEarn) * dustMult(s)); }
   // Credits (in diesem Lauf), die für den nächsten Staub nötig sind
   function earnForNextDust(s) {
@@ -299,9 +331,14 @@ const Core = (function () {
     return BAL.dustDiv * Math.pow(target / BAL.dustK, 1 / BAL.dustExp);
   }
 
-  function prestige(s) {
+  // choice = gewählte Galaxie aus galaxyOffers; ohne gültige Wahl geht es in eine Heimatgalaxie
+  function prestige(s, choice) {
     const g = dustGain(s);
     if (g <= 0) return 0;
+    const offers = galaxyOffers(s);
+    s.galHist.push(s.galaxy);
+    if (s.galHist.length > 60) s.galHist.splice(0, s.galHist.length - 60);
+    s.galaxy = offers.includes(choice) ? choice : 'normal';
     s.dust += g;
     s.stats.prestiges++;
     if (s.runEarn > s.stats.bestRun) s.stats.bestRun = s.runEarn;
@@ -319,7 +356,7 @@ const Core = (function () {
   function bestBuilding(s) {
     const um = upMults(s), gm = globalMult(s, um);
     let best = -1, bestScore = Infinity, bestN = 1;
-    for (let i = 0; i < BUILDINGS.length; i++) {
+    for (let i = 0; i < maxTier(s); i++) {
       if (i > 0 && s.b[i - 1] === 0 && s.b[i] === 0) break; // nur freigeschaltete
       const nm = nextMilestone(s.b[i]);
       const opts = [1];
@@ -366,8 +403,8 @@ const Core = (function () {
     return inc;
   }
 
-  function offlineEff(s) { return 0.5 + 0.1 * lv(s, 'offline'); }
-  function offlineCap(s) { return (8 + 2 * lv(s, 'offline')) * 3600; }
+  function offlineEff(s) { return Math.min(1, (0.5 + 0.1 * lv(s, 'offline')) * (galaxy(s).offline || 1)); }
+  function offlineCap(s) { return (8 + 2 * lv(s, 'offline')) * 3600 * (galaxy(s).offline || 1); }
   function applyOffline(s, seconds) {
     const t = Math.min(seconds, offlineCap(s));
     if (t < 30) return null;
@@ -396,6 +433,10 @@ const Core = (function () {
     s.auto = Object.assign(newState().auto, d.auto || {});
     s.b = BUILDINGS.map((_, i) => Math.max(0, Math.floor(+((d.b || [])[i]) || 0)));
     for (const k of ['cr', 'runEarn', 'allEarn', 'dust', 'dustSpent']) if (!isFinite(s[k])) s[k] = 0;
+    if (!GAL_BY_ID[s.galaxy]) s.galaxy = 'normal';
+    if (!Array.isArray(s.galHist)) s.galHist = [];
+    s.galHist = s.galHist.filter(id => GAL_BY_ID[id]);
+    if (!(s.seed > 0)) s.seed = newState().seed;
     return s;
   }
 
@@ -434,7 +475,7 @@ const Core = (function () {
   }
 
   return {
-    VERSION, SPIELVERSION, BAL, TIER, AST, AST_TYPES, asteroid, BUILDINGS, UPGRADES, UPG_BY_ID, TALENTS, TAL_BY_ID, ACHIEVEMENTS, ACH_BY_ID, FLEET, DUST_BONUS, ACH_BONUS,
+    VERSION, SPIELVERSION, BAL, TIER, AST, AST_TYPES, asteroid, GALAXIES, GAL_BY_ID, galaxy, galaxyOffers, maxTier, BUILDINGS, UPGRADES, UPG_BY_ID, TALENTS, TAL_BY_ID, ACHIEVEMENTS, ACH_BY_ID, FLEET, DUST_BONUS, ACH_BONUS,
     newState, lv, income, buildingIncome, buildingMult, globalMult, msFactor, fleetLevel,
     milestonesReached, nextMilestone, prevMilestone, cost, maxBuy, buyAmount, buy, buyUpgrade, upgradeAvailable, visibleUpgrades,
     click, clickValue, buyTalent, talentCost, dustGain, earnForNextDust, upMults, prestige, bestBuilding, automate,

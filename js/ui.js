@@ -57,6 +57,7 @@ function toast(html) {
 }
 function esc(x) { return String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function dialog(title, text, buttons) {
+  $('mcards').innerHTML = '';
   $('mtitle').textContent = title;
   $('mtext').textContent = text;
   const box = $('mbtns');
@@ -130,6 +131,15 @@ function renderBuildings(inc) {
   let shown = 0;
   C.BUILDINGS.forEach((b, i) => {
     const r = rows[i];
+    if (i >= C.maxTier(S)) {                         // gibt es in dieser Galaxie nicht
+      r.el.style.display = i === C.maxTier(S) && S.b[i - 1] > 0 ? '' : 'none';
+      r.el.classList.add('locked');
+      r.n.textContent = b.name; r.c.textContent = '';
+      r.inf.textContent = `Gibt es in der Galaxie „${C.galaxy(S).name}“ nicht.`;
+      r.btn.disabled = true; r.amt.textContent = 'gesperrt'; r.cost.textContent = '';
+      r.mst.textContent = ''; r.bar.style.width = '0';
+      return;
+    }
     const unlocked = i === 0 || S.b[i] > 0 || S.b[i - 1] > 0;
     const teaser = !unlocked && (i === 1 || S.b[i - 1] > 0 || (i > 1 && S.b[i - 2] > 0));
     r.el.style.display = unlocked || teaser ? '' : 'none';
@@ -239,13 +249,27 @@ function renderGalaxy() {
     if (cb) { cb.closest('label').style.display = l ? '' : 'none'; cb.checked = S.auto[cb.dataset.auto]; }
   }
 }
+// Prestige: Spieler wählt eine von 3 Galaxien, jede mit eigener Regel für den nächsten Lauf
 $('prestige').addEventListener('click', () => {
   const g = C.dustGain(S);
   if (g <= 0) return;
-  dialog('Neue Galaxie starten?', `Du erhältst +${f(g)} Sternenstaub (Bonus steigt von ${dustPct(S.dust)} auf ${dustPct(S.dust + g)}). Credits, Gebäude und Upgrades werden zurückgesetzt – Staub, Talente und Erfolge bleiben.`, [
-    { label: 'Abbrechen' },
-    { label: 'Galaxie starten', pri: true, run: () => { C.prestige(S); upKey = ''; goal = null; toast(`<b>Neue Galaxie!</b> +${f(g)} Sternenstaub`); afterChange(); } },
-  ]);
+  dialog('Wähle deine nächste Galaxie', `Du erhältst +${f(g)} Sternenstaub (Bonus steigt von ${dustPct(S.dust)} auf ${dustPct(S.dust + g)}). Credits, Gebäude und Upgrades werden zurückgesetzt – Staub, Talente und Erfolge bleiben. Jede Galaxie hat eigene Regeln für den nächsten Lauf:`, [{ label: 'Abbrechen' }]);
+  $('mcards').innerHTML = C.galaxyOffers(S).map(id => {
+    const G = C.GAL_BY_ID[id];
+    const neu = G.need > 1 && G.need === S.stats.prestiges + 1 ? ' <em>Neu</em>' : '';
+    return `<button class="galcard" data-g="${id}" style="--gc:${G.dot}"><b>${esc(G.name)}${neu}</b><span>${esc(G.rule)}</span></button>`;
+  }).join('');
+});
+$('mcards').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]');
+  if (!b) return;
+  $('modal').classList.remove('on');
+  const g = C.prestige(S, b.dataset.g);
+  if (!g) return;
+  const G = C.galaxy(S);
+  upKey = ''; goal = null;
+  toast(`<b>Neue Galaxie: ${esc(galName(S.stats.prestiges))} · ${esc(G.name)}</b> +${f(g)} Sternenstaub. ${esc(G.rule)}`);
+  afterChange();
 });
 $('ready').addEventListener('click', () => openTab('gal'));
 
@@ -263,7 +287,7 @@ function renderAch() {
 function renderStats() {
   const st = S.stats;
   const items = [
-    ['Spielzeit', C.fmtTime(st.playTime)], ['Dieser Lauf', C.fmtTime(st.runTime)], ['Galaxien', st.prestiges],
+    ['Spielzeit', C.fmtTime(st.playTime)], ['Dieser Lauf', C.fmtTime(st.runTime)], ['Galaxien', st.prestiges], ['Galaxie-Typ', C.galaxy(S).name],
     ['Insgesamt verdient', f(S.allEarn)], ['In diesem Lauf', f(S.runEarn)], ['Bester Lauf', f(Math.max(st.bestRun, S.runEarn))],
     ['Asteroiden (Lauf)', C.asteroid(S).level], ['Klicks', st.clicks.toLocaleString('de-DE')], ['Durch Klicks', f(st.clickEarn)], ['Pro Klick', f(C.clickValue(S))],
     ['Globaler Multiplikator', '×' + f(C.globalMult(S))], ['Flotten-Bonus', '×' + Math.pow(2, C.fleetLevel(S))], ['Offline-Ertrag', Math.round(C.offlineEff(S) * 100) + '% bis ' + C.offlineCap(S) / 3600 + ' h'],
@@ -394,13 +418,13 @@ function renderAsteroid() {
   const a = C.asteroid(S);
   $('astname').textContent = `Asteroid ${a.level + 1} · ${a.type.name}${a.round ? ' ' + 'I'.repeat(Math.min(a.round + 1, 5)) : ''}`;
   $('astbar').style.width = (a.frac * 100).toFixed(1) + '%';
-  $('astbonus').textContent = a.level ? `${a.level} abgebaut · ${pct(a.level * 5)} Ertrag` : `Abbauen für +5% Ertrag`;
+  $('astbonus').textContent = a.level ? `${a.level} abgebaut · ${pct(a.level * a.bonus * 100)} Ertrag` : `Abbauen für ${pct(a.bonus * 100)} Ertrag`;
   if (astBusy) return;
   if (astLevel < 0 || a.level < astLevel) { astLevel = a.level; buildAsteroid(a, astLevel >= 0); return; }
   if (a.level > astLevel) {                         // Asteroid komplett abgebaut
     const n = a.level - astLevel, now = performance.now();
     astLevel = a.level;
-    toast(n === 1 ? `<b>Asteroid abgebaut!</b> +5% Ertrag für diese Galaxie` : `<b>${n} Asteroiden abgebaut!</b> +${n * 5}% Ertrag`);
+    toast(n === 1 ? `<b>Asteroid abgebaut!</b> ${pct(a.bonus * 100)} Ertrag für diese Galaxie` : `<b>${n} Asteroiden abgebaut!</b> ${pct(n * a.bonus * 100)} Ertrag`);
     const quick = n > 1 || now - lastLevelAt < 1500 || !MOTION;
     lastLevelAt = now;
     if (quick) { buildAsteroid(C.asteroid(S), MOTION); return; }
@@ -665,7 +689,19 @@ function renderDyson() {
   $('dystext').textContent = S.b[7] ? (n >= PANELS.length ? 'Dyson-Sphäre vollständig' : `Dyson-Sphäre ${n}/${PANELS.length}`) : '';
 }
 
+// Nebelfarben und Regel der aktuellen Galaxie
+let lookKey = '';
+function renderLook() {
+  if (lookKey === S.galaxy) return;
+  lookKey = S.galaxy;
+  const G = C.galaxy(S);
+  $('neb').firstElementChild.setAttribute('stop-color', G.c[0]);
+  $('neb2').firstElementChild.setAttribute('stop-color', G.c[1]);
+  $('galrule').textContent = G.id === 'normal' ? '' : `${G.name}: ${G.rule}`;
+  $('galrule').style.color = G.dot;
+}
 function renderScene() {
+  renderLook();
   renderStation();
   syncShips();
   renderAsteroid();
@@ -675,6 +711,11 @@ function renderScene() {
 // ---------- Galaxie-Karte ----------
 const GAL_NAMES = ['Velora', 'Kathis', 'Orvane', 'Zentha', 'Lyrax', 'Draveth', 'Sunari', 'Nevos', 'Aribo', 'Thalos', 'Mirak', 'Quessa', 'Ishtra', 'Calyx', 'Yrvane', 'Selphis', 'Okaru', 'Pheron', 'Vashti', 'Elunor', 'Tarkis', 'Nymeris', 'Xolara', 'Brevan'];
 const galName = k => GAL_NAMES[k % GAL_NAMES.length] + (k >= GAL_NAMES.length ? ' ' + 'I'.repeat(Math.min(5, Math.floor(k / GAL_NAMES.length) + 1)) : '');
+// Farbe eines vergangenen Laufs: Galaxie-Typ aus dem Verlauf, ältere Läufe in den früheren Farben
+function histColor(k, N) {
+  const id = S.galHist[k - (N - S.galHist.length)];
+  return id ? C.GAL_BY_ID[id].dot : ['#ffd166', '#62e3d8', '#e9a7ff', '#e0956a'][k % 4];
+}
 let mapKey = -1;
 function renderMap() {
   const N = S.stats.prestiges;
@@ -688,14 +729,17 @@ function renderMap() {
   for (let k = start; k < start + K; k++) {
     const [x, y] = pos(k), X = x.toFixed(1), Y = y.toFixed(1);
     if (k <= N) path += (k === start ? 'M' : 'L') + X + ' ' + Y;
-    if (k < N) dots += `<circle cx="${X}" cy="${Y}" r="4" fill="${['#ffd166', '#62e3d8', '#e9a7ff', '#e0956a'][k % 4]}"/>`;
-    else if (k === N) dots += `<circle cx="${X}" cy="${Y}" r="10" fill="none" stroke="#e9a7ff" stroke-width="1.5" class="blink"/><circle cx="${X}" cy="${Y}" r="5" fill="#fff"/><text x="${X}" y="${(y - 16).toFixed(1)}" text-anchor="middle" font-size="12" fill="#f1e8ef" font-family="Oxanium,sans-serif">${galName(N)}</text>`;
+    if (k < N) dots += `<circle cx="${X}" cy="${Y}" r="4" fill="${histColor(k, N)}"/>`;
+    else if (k === N) dots += `<circle cx="${X}" cy="${Y}" r="10" fill="none" stroke="${C.galaxy(S).dot}" stroke-width="1.5" class="blink"/><circle cx="${X}" cy="${Y}" r="5" fill="#fff"/><text x="${X}" y="${(y - 16).toFixed(1)}" text-anchor="middle" font-size="12" fill="#f1e8ef" font-family="Oxanium,sans-serif">${galName(N)}</text>`;
     else dots += `<circle cx="${X}" cy="${Y}" r="2.2" fill="#a8959f" opacity=".5"/>`;
   }
   const [nx, ny] = pos(N + 1);
   path += ` M${pos(N)[0].toFixed(1)} ${pos(N)[1].toFixed(1)}L${nx.toFixed(1)} ${ny.toFixed(1)}`;
   $('gmap').innerHTML = bg + `<path d="${path}" fill="none" stroke="#e9a7ff" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="3 3"/>${dots}`;
-  $('gmapinfo').textContent = `Du bist in Galaxie ${N + 1}: ${galName(N)}. ${N ? `${N} Galaxie${N > 1 ? 'n' : ''} hinter dir.` : 'Deine erste Galaxie – starte eine neue, sobald sich der Staub lohnt.'}`;
+  const G = C.galaxy(S);
+  // nächste Galaxie-Art, die noch nicht angeboten wird
+  const soon = C.GALAXIES.filter(g => g.need > N + 1 && isFinite(g.need)).sort((a, b) => a.need - b.need)[0];
+  $('gmapinfo').textContent = `Du bist in Galaxie ${N + 1}: ${galName(N)}${G.id === 'normal' ? '' : ` (${G.name} – ${G.rule})`}. ${N ? `${N} Galaxie${N > 1 ? 'n' : ''} hinter dir.` : 'Deine erste Galaxie – starte eine neue, sobald sich der Staub lohnt.'}${soon ? ` Ab dem ${soon.need}. Prestige wartet eine neue Galaxie-Art.` : ''}`;
 }
 
 // ---------- Nächstes Ziel ----------

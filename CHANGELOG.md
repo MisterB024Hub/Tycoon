@@ -2,6 +2,20 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 11 – Galaxie-Wahl (16.12.2026)
+- Beim Prestige wählst du aus 3 zufälligen Galaxien; jede hat einen Vorteil und einen Nachteil für den nächsten Lauf
+- Erzreich: Klicks ×5, aber Gebäude −20 % Ertrag
+- Stille Weiten: Offline-Ertrag ×1,5 (max. 100 %) und 50 % längere Offline-Zeit, aber Klicks −50 %
+- Junge Galaxie: Gebäude 50 % günstiger, aber −10 % Sternenstaub
+- Trümmerfeld: Asteroiden geben +10 % statt +5 %, halten aber doppelt so viel Erz
+- Ab dem 5. Prestige neu: Sturmnebel (Ertrag ×0,6, dafür Sternenstaub ×1,6)
+- Ab dem 10. Prestige neu: Kristallnebel (Meilensteine ×2,1 statt ×2, aber nur die ersten 6 Gebäude)
+- Die Auswahl steht pro Prestige fest; Schließen und neu Öffnen würfelt nicht neu
+- Die Galaxie färbt den Nebel der Szene ein; ihre Regel steht in der Szene, auf der Galaxie-Karte und in der Statistik
+- Galaxie-Karte zeigt jeden vergangenen Lauf in der Farbe seiner Galaxie und kündigt die nächste neue Galaxie-Art an
+- Alte Spielstände laden in einer Heimatgalaxie ohne Besonderheiten
+- Simulation kann Galaxien zufällig wählen, erzwingen oder abschalten (`GAL=zufall|aus|<id>`), Werte zum Ausprobieren über `TUNE`
+
 ## Version 10 – Klarere Prestige-Anzeige (16.12.2026)
 - Galaxie-Tab zeigt jetzt „Sternenstaub“, „Bonus jetzt“, „Staub bei Prestige“ und „Bonus danach“
 - „Bonus danach“ ist hervorgehoben und zeigt darunter, um welchen Faktor der Ertrag dadurch wächst (z. B. „Ertrag ×1,33“)

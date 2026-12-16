@@ -4,6 +4,13 @@ const CHECK = +(process.argv[2] || 5);      // Spieler schaut alle X Sekunden re
 const HOURS = +(process.argv[3] || 30);
 const PF = +(process.argv[4] || 1);
 const s = C.newState();
+s.seed = 12345;                              // feste Angebote, damit Läufe vergleichbar sind
+// Galaxie-Wahl: GAL=zufall (Standard), GAL=aus (immer Heimatgalaxie wie früher) oder GAL=<id> (immer diese)
+const GAL = process.env.GAL || 'zufall';
+// Galaxie-Werte zum Ausprobieren überschreiben, z. B. TUNE='{"kristall":{"ms":1.1}}'
+if (process.env.TUNE) for (const [id, o] of Object.entries(JSON.parse(process.env.TUNE))) Object.assign(C.GAL_BY_ID[id], o);
+let rnd = 777;
+const rand = () => (rnd = (rnd * 16807) % 2147483647) / 2147483647;
 const TAL_PRIO = ['glanz', 'autobau', 'kapital', 'klick', 'effizienz', 'autoupg', 'meilen', 'staub', 'glanz', 'offline'];
 
 function bestAction(s) {
@@ -12,7 +19,7 @@ function bestAction(s) {
   const consider = (score, act) => { if (!best || score < best.score) best = { score, act }; };
   // Gebäude
   for (let i = 0; i < C.BUILDINGS.length; i++) {
-    if (i > 0 && s.b[i - 1] === 0) break;
+    if (i >= C.maxTier(s) || (i > 0 && s.b[i - 1] === 0)) break;
     const nm = C.nextMilestone(s.b[i]);
     for (const n of [1, nm - s.b[i]]) {
       if (n > 30) continue;
@@ -55,8 +62,11 @@ while (t < END) {
     const gain = C.dustGain(s), rt = t - runStart;
     if (gain > 0 && (gain >= Math.max(3, s.dust * PF) || (rt > 1800 && gain >= s.dust * 0.25))) {
       const g90 = gaps.slice().sort((a, b) => a - b)[Math.floor(gaps.length * 0.9)] || 0;
-      runs.push({ n: runs.length + 1, min: (rt / 60).toFixed(1), gain, dust: s.dust + gain, maxGap, g90, events, inc: C.fmt(C.income(s)), tiers: s.b.filter(x => x > 0).length, ups: Object.keys(s.up).length });
-      C.prestige(s);
+      runs.push({ n: runs.length + 1, gal: s.galaxy, min: (rt / 60).toFixed(1), gain, dust: s.dust + gain, maxGap, g90, events, inc: C.fmt(C.income(s)), tiers: s.b.filter(x => x > 0).length, ups: Object.keys(s.up).length });
+      const offers = C.galaxyOffers(s);
+      C.prestige(s, GAL === 'zufall' ? offers[Math.floor(rand() * offers.length)] : offers[0]);
+      if (GAL === 'aus') s.galaxy = 'normal';
+      else if (GAL !== 'zufall') s.galaxy = GAL;
       // Talente kaufen
       let guard = 0;
       while (guard++ < 200) {

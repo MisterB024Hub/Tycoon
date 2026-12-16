@@ -80,8 +80,15 @@ with sync_playwright() as p:
           'Prestige-Anzeige: Bonus danach größer als jetzt, mit Ertrags-Faktor')
     vorher = q.inner_text('#dustv')
     q.click('#prestige'); q.wait_for_timeout(200)
-    q.click('#mbtns .pri'); q.wait_for_timeout(800)
+    karten = q.locator('#mcards .galcard')
+    check(karten.count() == 3, 'Prestige bietet 3 Galaxien zur Wahl')
+    q.screenshot(path=str(SHOTS / 'galaxie_wahl.png'))
+    name = karten.first.locator('b').inner_text()
+    nebel = q.eval_on_selector('#neb stop', 'e => e.getAttribute("stop-color")')
+    karten.first.click(); q.wait_for_timeout(800)
     check(q.inner_text('#dustv') != vorher, 'Prestige gibt Sternenstaub')
+    check(name in q.inner_text('#galrule') and q.eval_on_selector('#neb stop', 'e => e.getAttribute("stop-color")') != nebel,
+          f'Gewählte Galaxie ({name}) gilt: Regel in der Szene, Nebel umgefärbt')
     q.click('[data-tab="opt"]')
     kopf = re.search(r'^## Version (\d+) .*\((\d\d\.\d\d\.\d{4})', (ROOT / 'CHANGELOG.md').read_text(encoding='utf-8'), re.M)
     soll = f'Version {kopf.group(1)} · {kopf.group(2)}' if kopf else '(keine Version im CHANGELOG gefunden)'
@@ -105,6 +112,18 @@ with sync_playwright() as p:
     check(laser > 0, 'Schiffe lasern auch bei wenig Ertrag')
     check(risse > 0, 'Blöcke bekommen Riss-Stufen')
     e.close()
+
+    # 2c. Kristallnebel: nur die ersten 6 Gebäude, Gebäude 7 ist gesperrt; alter Spielstand ohne Galaxie lädt
+    kristall = pg.evaluate("""() => { const s = Core.newState(); s.galaxy = 'kristall'; s.b = [60,50,40,30,20,10,0,0,0,0];
+      s.runEarn = 1e9; s.cr = 1e30; return Core.serialize(s); }""")
+    k = mit_spielstand(br, kristall, viewport={'width': 1280, 'height': 860})
+    k.keyboard.press('Escape'); k.wait_for_timeout(600)
+    check(k.locator('#bld6 .buy').is_disabled() and 'nicht' in k.inner_text('#bld6'), 'Kristallnebel: Gebäude 7 ist gesperrt')
+    k.close()
+    alt = mit_spielstand(br, json.dumps({'cr': 100, 'b': [5], 'dust': 3, 'stats': {'prestiges': 2}}), viewport={'width': 1280, 'height': 860})
+    alt.keyboard.press('Escape'); alt.click('[data-tab="opt"]'); alt.wait_for_timeout(300)
+    check('Heimatgalaxie' in alt.inner_text('#stats'), 'Alter Spielstand lädt als Heimatgalaxie')
+    alt.close()
 
     # 3. Spätes Spiel: viele Gebäude, Dyson-Sphäre, Traktorstrahl
     late = pg.evaluate("""() => { const s = Core.newState(); s.b = [400,320,300,260,250,210,170,160,130,120];

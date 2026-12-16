@@ -53,6 +53,26 @@ Alle Zeiten sind Schätzungen und werden per Simulation geprüft.
 Zeitalter 1 wird vor allem *breiter*: Galaxie-Wahl, Talentbaum mit Pfaden, seltene Asteroiden und
 Kometen, Spezialisierungen bei Meilensteinen, Expeditionen mit Artefakt-Sets und Herausforderungen.
 
+## Galaxie-Wahl (umgesetzt in Version 11)
+
+Beim Prestige stehen 3 zufällige Galaxien zur Wahl (fest pro Prestige). Jede hat Vor- und Nachteil.
+Der erste Lauf und alte Spielstände sind eine Heimatgalaxie ohne Besonderheiten.
+
+| Galaxie | Regel | ab Prestige | Für wen |
+| --- | --- | --- | --- |
+| Erzreich | Klicks ×5, Gebäude −20 % Ertrag | 1 | aktive Spieler |
+| Stille Weiten | Offline-Ertrag ×1,5 (max. 100 %), 50 % längere Offline-Zeit, Klicks −50 % | 1 | Idle-Spieler |
+| Junge Galaxie | Gebäude 50 % günstiger, −10 % Sternenstaub | 1 | schneller Lauf |
+| Trümmerfeld | Asteroiden +10 % statt +5 %, halten doppelt so viel Erz | 1 | Abbau-Fans |
+| Sturmnebel | Ertrag ×0,6, Sternenstaub ×1,6 | 5 | Risiko |
+| Kristallnebel | Meilensteine ×2,1 statt ×2, nur die ersten 6 Gebäude | 10 | Planer |
+
+Balancing (Simulation, immer dieselbe Galaxie erzwungen, Staub am Ende im Vergleich zu „ohne Galaxien“):
+alle zwischen etwa ×0,6 und ×4 (aktiver Spieler 8 h) bzw. ×1 und ×40 (gelegentlicher Spieler 4 h, stark schwankend).
+Zufällige Wahl: etwa ×2–6, Lauflängen unverändert (erste Galaxie 18/29 min, Läufe bis ca. 30 min).
+Meilenstein-Boni wirken über bis zu 30 Meilensteine hinweg – schon kleine Faktoren (×2,1 statt ×2) sind dort stark.
+Erzreich und Stille Weiten bildet die Simulation nur teilweise ab (kein Dauerklicken, keine Offline-Zeit).
+
 ## Visuelles Konzept
 
 Die Szene ist die Anzeige des Fortschritts: Was im Spiel passiert, passiert sichtbar – wie in
@@ -99,7 +119,7 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 - [x] 0. Umzug ins Repository
 - [x] 1. Schiffe arbeiten durchgehend (Laser und Riss-Stufen)
 - [x] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
-- [ ] 3. Galaxie-Wahl nach jedem Prestige
+- [x] 3. Galaxie-Wahl nach jedem Prestige
 - [ ] 4. Basis-Ansicht mit sichtbarer Produktionskette
 - [ ] 5. Seltene Asteroiden und Kometen
 - [ ] 6. Talentbaum mit Pfaden (Aktiv, Idle, Industrie)
