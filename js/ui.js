@@ -727,8 +727,13 @@ function stepComet(now) {
     p = { x: comet.from.x + (SX - comet.from.x) * v, y: comet.from.y + (156 - comet.from.y) * v };
     pulling = true;
   }
+  // Schweif zeigt immer entgegen der Flugrichtung (gezeichnet ist er nach oben rechts, ca. −22°)
+  if (comet.p && MOTION) {
+    const dx = p.x - comet.p.x, dy = p.y - comet.p.y;
+    if (dx * dx + dy * dy > 0.01) comet.rot = Math.atan2(-dy, -dx) * 180 / Math.PI + 22;
+  }
   comet.p = p;
-  $('cbody').setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+  $('cbody').setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(comet.rot || 0).toFixed(0)})`);
   const b = $('cbeam');
   b.setAttribute('visibility', pulling ? 'visible' : 'hidden');
   if (pulling) { b.setAttribute('x1', SX); b.setAttribute('y1', 156); b.setAttribute('x2', p.x.toFixed(1)); b.setAttribute('y2', p.y.toFixed(1)); }

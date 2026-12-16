@@ -2,6 +2,9 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 14 – Kometen-Schweif (16.12.2026)
+- Der Schweif des Kometen zeigt jetzt immer entgegen der Flugrichtung, auch wenn die Station ihn heranzieht
+
 ## Version 13 – Hinweise in der Kopfleiste (16.12.2026)
 - Hinweise (Meilensteine, Erfolge, Kometen …) erscheinen jetzt in der Kopfleiste über dem Schriftzug und verdecken keine Tabs oder Knöpfe mehr
 - Kommen mehrere gleichzeitig, erscheinen sie nacheinander (jeder mindestens knapp 2 s, der letzte gut 4 s)
