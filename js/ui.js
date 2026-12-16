@@ -47,13 +47,37 @@ const icon = i => `<svg viewBox="0 0 40 40" aria-hidden="true">${ICONS[i]}</svg>
 }
 
 // ---------- Toasts & Dialoge ----------
+// Hinweise in der Kopfleiste: einer nach dem anderen, jeder mindestens 1,8 s, der letzte 4,2 s
+const toastQ = [];
+let toastCur = null, toastTimer = 0, toastAt = 0;
 function toast(html) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.innerHTML = html;
-  $('toasts').appendChild(t);
-  while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
-  setTimeout(() => t.remove(), 4200);
+  toastQ.push(html);
+  if (toastQ.length > 3) toastQ.shift();          // bei vielen gleichzeitig nur die neuesten
+  if (!toastCur) return nextToast();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(nextToast, Math.max(0, toastAt + 1800 - performance.now()));
+}
+// Hinweis liegt über dem Schriftzug und reicht bis kurz vor die Zahlen bzw. den Speichern-Knopf in derselben Zeile
+function placeToasts() {
+  const box = $('toasts'), inn = box.parentElement.getBoundingClientRect(), b = document.querySelector('.brand').getBoundingClientRect();
+  let right = inn.right - 12;
+  for (const el of [document.querySelector('.res > div'), $('savebtn')]) {
+    const r = el.getBoundingClientRect();
+    if (r.top < b.bottom && r.left > b.left) right = Math.min(right, r.left - 12);
+  }
+  box.style.left = (b.left - inn.left) + 'px';
+  box.style.top = (b.top - inn.top + b.height / 2 - box.offsetHeight / 2) + 'px';
+  box.style.width = Math.min(620, right - b.left) + 'px';
+}
+function nextToast() {
+  if (!toastQ.length) { $('toasts').innerHTML = ''; toastCur = null; return; }
+  placeToasts();
+  toastCur = document.createElement('div');
+  toastCur.className = 'toast';
+  toastCur.innerHTML = `<span>${toastQ.shift()}</span>`;
+  $('toasts').replaceChildren(toastCur);
+  toastAt = performance.now();
+  toastTimer = setTimeout(nextToast, toastQ.length ? 1800 : 4200);
 }
 function esc(x) { return String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function dialog(title, text, buttons) {

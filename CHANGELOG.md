@@ -2,6 +2,11 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 13 – Hinweise in der Kopfleiste (16.12.2026)
+- Hinweise (Meilensteine, Erfolge, Kometen …) erscheinen jetzt in der Kopfleiste über dem Schriftzug und verdecken keine Tabs oder Knöpfe mehr
+- Kommen mehrere gleichzeitig, erscheinen sie nacheinander (jeder mindestens knapp 2 s, der letzte gut 4 s)
+- Lange Hinweise werden nach zwei Zeilen gekürzt; Browser-Test prüft auf Computer und Handy, dass der Hinweis nichts verdeckt
+
 ## Version 12 – Seltene Asteroiden und Kometen (16.12.2026)
 - Jeder Asteroid ab dem zweiten ist mit 10 % Chance selten („Goldader“ oder „Kristall-Riese“): leuchtet, hat mehr Erzadern und gibt den doppelten Asteroiden-Bonus
 - Ob ein Asteroid selten ist, steht pro Lauf fest (neu laden würfelt nicht neu)

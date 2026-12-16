@@ -36,6 +36,16 @@ def mit_spielstand(browser, state, **kw):
     return pg
 
 
+def hinweis_frei(pg):
+    """Hinweis liegt ganz in der Kopfleiste und überschneidet weder Tabs noch Zahlen."""
+    return pg.evaluate('''() => {
+      const r = e => document.querySelector(e).getBoundingClientRect();
+      const t = r('.toast'), top = r('.top'), tabs = r('.tabs'), res = r('.res > div');
+      const frei = (a, b) => a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top;
+      return t.top >= top.top && t.bottom <= top.bottom && frei(t, tabs) && frei(t, res);
+    }''')
+
+
 def asteroid_mitte(pg):
     return pg.eval_on_selector('#ast circle', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2, r.y+r.height/2]}')
 
@@ -53,6 +63,8 @@ with sync_playwright() as p:
         pg.mouse.click(x, y, click_count=2)
     check(pg.evaluate('getSelection().toString()') == '', 'Schnelles Klicken markiert keinen Text')
     pg.click('#bld0 .buy')
+    pg.click('#savebtn'); pg.wait_for_timeout(150)
+    check(hinweis_frei(pg), 'Computer: Hinweis liegt in der Kopfleiste und verdeckt keine Tabs')
     pg.wait_for_timeout(1500)
     check('/s' in pg.inner_text('#incv') and pg.inner_text('#incv') != '0/s', 'Erste Drohne bringt Ertrag')
     check(pg.inner_text('#goalwhat') != '', 'Nächstes Ziel wird angezeigt')
@@ -171,6 +183,7 @@ with sync_playwright() as p:
     m.click('#savebtn'); m.wait_for_timeout(150)
     tx, ty = m.eval_on_selector('.toast', 'e=>{const r=e.getBoundingClientRect();return [r.x+r.width/2, r.y+r.height/2]}')
     check(m.evaluate(f'document.elementFromPoint({tx},{ty}).className') != 'toast', 'Handy: Hinweise lassen Tipps durch')
+    check(hinweis_frei(m), 'Handy: Hinweis liegt in der Kopfleiste und verdeckt keine Tabs')
     m.screenshot(path=str(SHOTS / 'handy.png'))
     br.close()
 

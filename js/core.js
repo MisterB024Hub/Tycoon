@@ -4,7 +4,7 @@ const Core = (function () {
 
   const VERSION = 1;                                   // Version des Spielstand-Formats – nicht erhöhen
   // Spielversion für die Anzeige: bei jedem Commit um 1 erhöhen, passend zu CHANGELOG.md
-  const SPIELVERSION = { nr: 12, datum: '16.12.2026' };
+  const SPIELVERSION = { nr: 13, datum: '16.12.2026' };
   const TIER = { c0: 15, cm: 15, p0: 0.5, pm: 6 };
   const BAL = { bUpBase: 2, bUpStep: 2, gUpBase: 1e4, gUpStep: 100, dustDiv: 1e9, dustExp: 0.22, dustK: 1.5, dustBonus: 0.1, glanzMul: 1.25, glanzScale: 2 };
   if (typeof process !== 'undefined' && process.env && process.env.BAL) Object.assign(BAL, JSON.parse(process.env.BAL));
