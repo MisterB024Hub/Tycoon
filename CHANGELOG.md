@@ -2,6 +2,12 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 10 – Klarere Prestige-Anzeige (16.12.2026)
+- Galaxie-Tab zeigt jetzt „Sternenstaub“, „Bonus jetzt“, „Staub bei Prestige“ und „Bonus danach“
+- „Bonus danach“ ist hervorgehoben und zeigt darunter, um welchen Faktor der Ertrag dadurch wächst (z. B. „Ertrag ×1,33“)
+- Solange es noch keinen Staub gibt, steht bei „Bonus danach“ ein „–“
+- Bonus-Texte rechnen mit dem Balancing-Wert für Staub statt mit fest eingetragenen 10 %
+
 ## Version 9 – Versionsanzeige (14.12.2026)
 - Im Statistik-Tab steht unten „Version X · Datum“
 - Ab jetzt bekommt jeder Commit eine neue Version; der Browser-Test prüft, dass Anzeige und Änderungsprotokoll übereinstimmen

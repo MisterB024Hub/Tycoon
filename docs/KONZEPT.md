@@ -98,7 +98,7 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 
 - [x] 0. Umzug ins Repository
 - [x] 1. Schiffe arbeiten durchgehend (Laser und Riss-Stufen)
-- [ ] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
+- [x] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
 - [ ] 3. Galaxie-Wahl nach jedem Prestige
 - [ ] 4. Basis-Ansicht mit sichtbarer Produktionskette
 - [ ] 5. Seltene Asteroiden und Kometen

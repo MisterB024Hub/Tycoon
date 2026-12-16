@@ -118,6 +118,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px soli
 .gal .big div{display:flex;flex-direction:column}
 .gal .big small{color:#a8959f;font-size:12px}
 .gal .big b{font:700 24px Oxanium,sans-serif;color:#e9a7ff}
+.gal .big .after b{color:#ffd166}
+.gal .big .after small:last-child{color:#ffd166;opacity:.85}
 .gal p{margin:0;font-size:14px;color:#cdbcc7}
 .gal .btn.pri{background:#b45ad0}
 .gmap{background:var(--space);border-radius:14px;padding:8px 8px 10px;margin-bottom:14px}

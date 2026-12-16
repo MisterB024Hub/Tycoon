@@ -72,6 +72,12 @@ with sync_playwright() as p:
         q.wait_for_timeout(400)
         q.screenshot(path=str(SHOTS / f'tab_{tab}.png'), full_page=True)
     q.click('[data-tab="gal"]')
+    q.wait_for_timeout(300)
+    namen = q.inner_text('.gal .big')
+    check(all(n in namen for n in ['Bonus jetzt', 'Staub bei Prestige', 'Bonus danach']), 'Prestige-Anzeige: neue Namen')
+    zahl = lambda t: float(t.replace('+', '').replace('%', '').replace('.', '').replace(',', '.'))
+    check(zahl(q.inner_text('#g-after')) > zahl(q.inner_text('#g-bonus')) and q.inner_text('#g-mult').startswith('Ertrag ×'),
+          'Prestige-Anzeige: Bonus danach größer als jetzt, mit Ertrags-Faktor')
     vorher = q.inner_text('#dustv')
     q.click('#prestige'); q.wait_for_timeout(200)
     q.click('#mbtns .pri'); q.wait_for_timeout(800)

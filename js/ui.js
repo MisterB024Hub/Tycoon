@@ -6,6 +6,7 @@ let S;
 const f = n => C.fmt(n, S.opt.notation);
 // Bonus-Anzeige: bis 999 % als Prozent, darüber als Faktor (×12,3)
 const pct = p => p < 1000 ? '+' + f(p) + '%' : '×' + f(1 + p / 100);
+const dustPct = d => pct(d * C.DUST_BONUS * 100);          // Bonus aus d Sternenstaub
 
 // ---------- Speichern / Laden ----------
 function save() { try { localStorage.setItem(KEY, C.serialize(S)); } catch (e) {} }
@@ -212,12 +213,15 @@ function renderGalaxy() {
   const gain = C.dustGain(S);
   const free = S.dust - S.dustSpent;
   $('g-dust').textContent = f(S.dust);
-  $('g-bonus').textContent = pct(S.dust * C.DUST_BONUS * 100);
+  // Bonus aus Sternenstaub jetzt und nach dem Prestige; dazu, wie stark der Ertrag dadurch wächst
+  $('g-bonus').textContent = dustPct(S.dust);
   $('g-gain').textContent = '+' + f(gain);
+  $('g-after').textContent = gain > 0 ? dustPct(S.dust + gain) : '–';
+  $('g-mult').textContent = gain > 0 ? `Ertrag ×${f((1 + C.DUST_BONUS * (S.dust + gain)) / (1 + C.DUST_BONUS * S.dust))}` : '';
   const next = C.earnForNextDust(S);
   const rate = S.stats.runTime > 0 ? gain / (S.stats.runTime / 60) : 0;
   $('g-info').textContent = gain > 0
-    ? `Mit +${f(gain)} Staub steigt dein Bonus von ${pct(S.dust * 10)} auf ${pct((S.dust + gain) * 10)}. Tempo in diesem Lauf: ${f(rate)} Staub pro Minute. Nächster Staub bei ${f(next)} Credits in diesem Lauf.`
+    ? `Mit +${f(gain)} Staub steigt dein Bonus von ${dustPct(S.dust)} auf ${dustPct(S.dust + gain)}. Tempo in diesem Lauf: ${f(rate)} Staub pro Minute. Nächster Staub bei ${f(next)} Credits in diesem Lauf.`
     : `Verdiene in diesem Lauf ${f(next)} Credits für deinen ersten Sternenstaub (bisher ${f(S.runEarn)}).`;
   $('g-bar').style.width = Math.min(100, S.runEarn / next * 100).toFixed(1) + '%';
   $('prestige').disabled = gain <= 0;
@@ -238,7 +242,7 @@ function renderGalaxy() {
 $('prestige').addEventListener('click', () => {
   const g = C.dustGain(S);
   if (g <= 0) return;
-  dialog('Neue Galaxie starten?', `Du erhältst +${f(g)} Sternenstaub (Bonus steigt von ${pct(S.dust * 10)} auf ${pct((S.dust + g) * 10)}). Credits, Gebäude und Upgrades werden zurückgesetzt – Staub, Talente und Erfolge bleiben.`, [
+  dialog('Neue Galaxie starten?', `Du erhältst +${f(g)} Sternenstaub (Bonus steigt von ${dustPct(S.dust)} auf ${dustPct(S.dust + g)}). Credits, Gebäude und Upgrades werden zurückgesetzt – Staub, Talente und Erfolge bleiben.`, [
     { label: 'Abbrechen' },
     { label: 'Galaxie starten', pri: true, run: () => { C.prestige(S); upKey = ''; goal = null; toast(`<b>Neue Galaxie!</b> +${f(g)} Sternenstaub`); afterChange(); } },
   ]);
@@ -750,7 +754,7 @@ function render(force) {
   renderScene();
   const gain = C.dustGain(S);
   $('ready').classList.toggle('on', gain >= 1);
-  $('ready').textContent = `Prestige bereit: +${f(gain)} Sternenstaub (Bonus ${pct(S.dust * 10)} → ${pct((S.dust + gain) * 10)}). Zur Galaxie →`;
+  $('ready').textContent = `Prestige bereit: +${f(gain)} Sternenstaub (Bonus ${dustPct(S.dust)} → ${dustPct(S.dust + gain)}). Zur Galaxie →`;
   $('dotgal').classList.toggle('on', gain >= Math.max(1, S.dust * 0.5));
   $('dotupg').classList.toggle('on', C.visibleUpgrades(S, 6).some(u => u.cost <= S.cr));
   if (tab === 'bau') renderBuildings(inc);
