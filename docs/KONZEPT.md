@@ -53,6 +53,26 @@ Alle Zeiten sind Schätzungen und werden per Simulation geprüft.
 Zeitalter 1 wird vor allem *breiter*: Galaxie-Wahl, Talentbaum mit Pfaden, seltene Asteroiden und
 Kometen, Spezialisierungen bei Meilensteinen, Expeditionen mit Artefakt-Sets und Herausforderungen.
 
+## Galaxie-Wahl (umgesetzt in Version 11)
+
+Beim Prestige stehen 3 zufällige Galaxien zur Wahl (fest pro Prestige). Jede hat Vor- und Nachteil.
+Der erste Lauf und alte Spielstände sind eine Heimatgalaxie ohne Besonderheiten.
+
+| Galaxie | Regel | ab Prestige | Für wen |
+| --- | --- | --- | --- |
+| Erzreich | Klicks ×5, Gebäude −20 % Ertrag | 1 | aktive Spieler |
+| Stille Weiten | Offline-Ertrag ×1,5 (max. 100 %), 50 % längere Offline-Zeit, Klicks −50 % | 1 | Idle-Spieler |
+| Junge Galaxie | Gebäude 50 % günstiger, −10 % Sternenstaub | 1 | schneller Lauf |
+| Trümmerfeld | Asteroiden +10 % statt +5 %, halten doppelt so viel Erz | 1 | Abbau-Fans |
+| Sturmnebel | Ertrag ×0,6, Sternenstaub ×1,6 | 5 | Risiko |
+| Kristallnebel | Meilensteine ×2,1 statt ×2, nur die ersten 6 Gebäude | 10 | Planer |
+
+Balancing (Simulation, immer dieselbe Galaxie erzwungen, Staub am Ende im Vergleich zu „ohne Galaxien“):
+alle zwischen etwa ×0,6 und ×4 (aktiver Spieler 8 h) bzw. ×1 und ×40 (gelegentlicher Spieler 4 h, stark schwankend).
+Zufällige Wahl: etwa ×2–6, Lauflängen unverändert (erste Galaxie 18/29 min, Läufe bis ca. 30 min).
+Meilenstein-Boni wirken über bis zu 30 Meilensteine hinweg – schon kleine Faktoren (×2,1 statt ×2) sind dort stark.
+Erzreich und Stille Weiten bildet die Simulation nur teilweise ab (kein Dauerklicken, keine Offline-Zeit).
+
 ## Visuelles Konzept
 
 Die Szene ist die Anzeige des Fortschritts: Was im Spiel passiert, passiert sichtbar – wie in
@@ -61,13 +81,20 @@ Fabrik-Aufbauspielen (Vorbild: Builderment), in denen man seine Produktion wachs
 **Abbau (vorhanden, wird ausgebaut)**
 - Pixel-Asteroid, Block für Block abgebaut; Sorten mit eigenen Farben.
 - Schiffe arbeiten durchgehend: Jedes Schiff lasert sofort den nächsten Block; drei Riss-Stufen und Glut zeigen, wie viel Ertrag bis zum Losbrechen fehlt; dann Abtransport zur Basis. Klicks nehmen keine Blöcke, an denen ein Schiff arbeitet.
-- Seltene Asteroiden und Kometen mit eigener Optik.
+- Seltene Asteroiden und Kometen mit eigener Optik (umgesetzt in Version 12):
+  - Seltene Asteroiden: 10 % Chance ab dem zweiten Asteroiden, „Goldader“ oder „Kristall-Riese“, leuchten, doppelter Asteroiden-Bonus.
+  - Kometen alle 3–6 min: anklicken = zufällig 60 s Ertrag oder ×2 Ertrag für 30 s; sonst fängt die Station
+    ihn per Traktorstrahl mit einem Viertel der Belohnung (Idle-Spieler gehen nicht leer aus).
+  - Balancing: erste Galaxie aktiv 15 min statt 17 (Untergrenze des Ziels), Staub am Ende etwa ×1,5–2, Lauflängen unverändert.
 
-**Die Basis wächst wie eine Fabrik (neu)**
-- Basis-Ansicht auf einem Raster, die mit jedem Gebäude Fläche dazugewinnt.
-- Jedes Gebäude ist ein eigenes Pixel-Bauwerk; Meilensteine bauen es sichtbar aus.
-- Sichtbare Produktionskette: Erz → Raffinerie → Schmelze → Werft, verbunden durch Transportbänder oder Schiffsrouten. Mehr Ertrag = dichterer Warenfluss.
-- Szene zwischen „Asteroid“ und „Basis“ umschaltbar oder auf großen Bildschirmen nebeneinander.
+**Die Basis wächst wie eine Fabrik** (umgesetzt in Version 15)
+- Draufsicht auf eine schwebende Plattform mit Raster, Stil angelehnt an Fabrikspiele wie shapez 2, in den Farben des Spiels.
+- Jedes Gebäude ist eine Maschine in eigener Farbe mit eigener Warenform (Kreis, Quadrat, Raute, Dreieck, Sechseck). Nicht gebaute Gebäude sind gestrichelte Bauplätze, in der Galaxie gesperrte heißen „gesperrt“.
+- Die Maschinen stehen in einer Schlangenlinie und sind durch Transportbänder verbunden. Die Waren laufen über die Bänder; je mehr Gebäude einer Sorte, desto mehr Waren (1 bis höchstens 4 pro Band, wegen der Leistung auf dem Handy).
+- Meilensteine bauen die Maschine sichtbar aus: Sie wird größer, bekommt Lichter und ab Meilenstein 3 und 5 Anbauten.
+- Antippen einer Maschine springt im Tab „Gebäude“ zu diesem Gebäude.
+- Umschalter „Asteroid | Basis“ oben rechts in der Szene. Das Spiel startet immer in der Asteroiden-Ansicht.
+- Kometen erscheinen nur in der Asteroiden-Ansicht.
 
 **Je Zeitalter eine neue Welt**
 - Zeitalter 2: Schwarzes Loch, um das Materie in Spiralen kreist; die Basis wird zur Orbitalstation.
@@ -98,10 +125,10 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 
 - [x] 0. Umzug ins Repository
 - [x] 1. Schiffe arbeiten durchgehend (Laser und Riss-Stufen)
-- [ ] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
-- [ ] 3. Galaxie-Wahl nach jedem Prestige
-- [ ] 4. Basis-Ansicht mit sichtbarer Produktionskette
-- [ ] 5. Seltene Asteroiden und Kometen
+- [x] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
+- [x] 3. Galaxie-Wahl nach jedem Prestige
+- [x] 4. Basis-Ansicht mit sichtbarer Produktionskette
+- [x] 5. Seltene Asteroiden und Kometen
 - [ ] 6. Talentbaum mit Pfaden (Aktiv, Idle, Industrie)
 - [ ] 7. Expeditionen und Artefakte
 - [ ] 8. Herausforderungen
@@ -110,8 +137,6 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 - [ ] 11. Zeitalter 3 und 4 (Konzept vorher verfeinern)
 
 ## Offene Fragen
-- Basis-Ansicht: Transportbänder (Fabrik-Stil) oder Schiffsrouten?
-- Basis und Asteroid: umschaltbar oder nebeneinander?
 - Talentbaum: Pfade jederzeit gegen Staub neu verteilbar?
 - Expeditionen: eigene Schiffe abziehen oder eigene Expeditionsschiffe?
 - Singularität: Forschung als Baum oder als Liste mit Stufen?

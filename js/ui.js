@@ -6,6 +6,7 @@ let S;
 const f = n => C.fmt(n, S.opt.notation);
 // Bonus-Anzeige: bis 999 % als Prozent, darüber als Faktor (×12,3)
 const pct = p => p < 1000 ? '+' + f(p) + '%' : '×' + f(1 + p / 100);
+const dustPct = d => pct(d * C.DUST_BONUS * 100);          // Bonus aus d Sternenstaub
 
 // ---------- Speichern / Laden ----------
 function save() { try { localStorage.setItem(KEY, C.serialize(S)); } catch (e) {} }
@@ -46,16 +47,41 @@ const icon = i => `<svg viewBox="0 0 40 40" aria-hidden="true">${ICONS[i]}</svg>
 }
 
 // ---------- Toasts & Dialoge ----------
+// Hinweise in der Kopfleiste: einer nach dem anderen, jeder mindestens 1,8 s, der letzte 4,2 s
+const toastQ = [];
+let toastCur = null, toastTimer = 0, toastAt = 0;
 function toast(html) {
-  const t = document.createElement('div');
-  t.className = 'toast';
-  t.innerHTML = html;
-  $('toasts').appendChild(t);
-  while ($('toasts').children.length > 2) $('toasts').firstChild.remove();
-  setTimeout(() => t.remove(), 4200);
+  toastQ.push(html);
+  if (toastQ.length > 3) toastQ.shift();          // bei vielen gleichzeitig nur die neuesten
+  if (!toastCur) return nextToast();
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(nextToast, Math.max(0, toastAt + 1800 - performance.now()));
+}
+// Hinweis liegt über dem Schriftzug und reicht bis kurz vor die Zahlen bzw. den Speichern-Knopf in derselben Zeile
+function placeToasts() {
+  const box = $('toasts'), inn = box.parentElement.getBoundingClientRect(), b = document.querySelector('.brand').getBoundingClientRect();
+  let right = inn.right - 12;
+  for (const el of [document.querySelector('.res > div'), $('savebtn')]) {
+    const r = el.getBoundingClientRect();
+    if (r.top < b.bottom && r.left > b.left) right = Math.min(right, r.left - 12);
+  }
+  box.style.left = (b.left - inn.left) + 'px';
+  box.style.top = (b.top - inn.top + b.height / 2 - box.offsetHeight / 2) + 'px';
+  box.style.width = Math.min(620, right - b.left) + 'px';
+}
+function nextToast() {
+  if (!toastQ.length) { $('toasts').innerHTML = ''; toastCur = null; return; }
+  placeToasts();
+  toastCur = document.createElement('div');
+  toastCur.className = 'toast';
+  toastCur.innerHTML = `<span>${toastQ.shift()}</span>`;
+  $('toasts').replaceChildren(toastCur);
+  toastAt = performance.now();
+  toastTimer = setTimeout(nextToast, toastQ.length ? 1800 : 4200);
 }
 function esc(x) { return String(x).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 function dialog(title, text, buttons) {
+  $('mcards').innerHTML = '';
   $('mtitle').textContent = title;
   $('mtext').textContent = text;
   const box = $('mbtns');
@@ -129,6 +155,15 @@ function renderBuildings(inc) {
   let shown = 0;
   C.BUILDINGS.forEach((b, i) => {
     const r = rows[i];
+    if (i >= C.maxTier(S)) {                         // gibt es in dieser Galaxie nicht
+      r.el.style.display = i === C.maxTier(S) && S.b[i - 1] > 0 ? '' : 'none';
+      r.el.classList.add('locked');
+      r.n.textContent = b.name; r.c.textContent = '';
+      r.inf.textContent = `Gibt es in der Galaxie „${C.galaxy(S).name}“ nicht.`;
+      r.btn.disabled = true; r.amt.textContent = 'gesperrt'; r.cost.textContent = '';
+      r.mst.textContent = ''; r.bar.style.width = '0';
+      return;
+    }
     const unlocked = i === 0 || S.b[i] > 0 || S.b[i - 1] > 0;
     const teaser = !unlocked && (i === 1 || S.b[i - 1] > 0 || (i > 1 && S.b[i - 2] > 0));
     r.el.style.display = unlocked || teaser ? '' : 'none';
@@ -212,12 +247,15 @@ function renderGalaxy() {
   const gain = C.dustGain(S);
   const free = S.dust - S.dustSpent;
   $('g-dust').textContent = f(S.dust);
-  $('g-bonus').textContent = pct(S.dust * C.DUST_BONUS * 100);
+  // Bonus aus Sternenstaub jetzt und nach dem Prestige; dazu, wie stark der Ertrag dadurch wächst
+  $('g-bonus').textContent = dustPct(S.dust);
   $('g-gain').textContent = '+' + f(gain);
+  $('g-after').textContent = gain > 0 ? dustPct(S.dust + gain) : '–';
+  $('g-mult').textContent = gain > 0 ? `Ertrag ×${f((1 + C.DUST_BONUS * (S.dust + gain)) / (1 + C.DUST_BONUS * S.dust))}` : '';
   const next = C.earnForNextDust(S);
   const rate = S.stats.runTime > 0 ? gain / (S.stats.runTime / 60) : 0;
   $('g-info').textContent = gain > 0
-    ? `Mit +${f(gain)} Staub steigt dein Bonus von ${pct(S.dust * 10)} auf ${pct((S.dust + gain) * 10)}. Tempo in diesem Lauf: ${f(rate)} Staub pro Minute. Nächster Staub bei ${f(next)} Credits in diesem Lauf.`
+    ? `Mit +${f(gain)} Staub steigt dein Bonus von ${dustPct(S.dust)} auf ${dustPct(S.dust + gain)}. Tempo in diesem Lauf: ${f(rate)} Staub pro Minute. Nächster Staub bei ${f(next)} Credits in diesem Lauf.`
     : `Verdiene in diesem Lauf ${f(next)} Credits für deinen ersten Sternenstaub (bisher ${f(S.runEarn)}).`;
   $('g-bar').style.width = Math.min(100, S.runEarn / next * 100).toFixed(1) + '%';
   $('prestige').disabled = gain <= 0;
@@ -235,13 +273,27 @@ function renderGalaxy() {
     if (cb) { cb.closest('label').style.display = l ? '' : 'none'; cb.checked = S.auto[cb.dataset.auto]; }
   }
 }
+// Prestige: Spieler wählt eine von 3 Galaxien, jede mit eigener Regel für den nächsten Lauf
 $('prestige').addEventListener('click', () => {
   const g = C.dustGain(S);
   if (g <= 0) return;
-  dialog('Neue Galaxie starten?', `Du erhältst +${f(g)} Sternenstaub (Bonus steigt von ${pct(S.dust * 10)} auf ${pct((S.dust + g) * 10)}). Credits, Gebäude und Upgrades werden zurückgesetzt – Staub, Talente und Erfolge bleiben.`, [
-    { label: 'Abbrechen' },
-    { label: 'Galaxie starten', pri: true, run: () => { C.prestige(S); upKey = ''; goal = null; toast(`<b>Neue Galaxie!</b> +${f(g)} Sternenstaub`); afterChange(); } },
-  ]);
+  dialog('Wähle deine nächste Galaxie', `Du erhältst +${f(g)} Sternenstaub (Bonus steigt von ${dustPct(S.dust)} auf ${dustPct(S.dust + g)}). Credits, Gebäude und Upgrades werden zurückgesetzt – Staub, Talente und Erfolge bleiben. Jede Galaxie hat eigene Regeln für den nächsten Lauf:`, [{ label: 'Abbrechen' }]);
+  $('mcards').innerHTML = C.galaxyOffers(S).map(id => {
+    const G = C.GAL_BY_ID[id];
+    const neu = G.need > 1 && G.need === S.stats.prestiges + 1 ? ' <em>Neu</em>' : '';
+    return `<button class="galcard" data-g="${id}" style="--gc:${G.dot}"><b>${esc(G.name)}${neu}</b><span>${esc(G.rule)}</span></button>`;
+  }).join('');
+});
+$('mcards').addEventListener('click', e => {
+  const b = e.target.closest('[data-g]');
+  if (!b) return;
+  $('modal').classList.remove('on');
+  const g = C.prestige(S, b.dataset.g);
+  if (!g) return;
+  const G = C.galaxy(S);
+  upKey = ''; goal = null;
+  toast(`<b>Neue Galaxie: ${esc(galName(S.stats.prestiges))} · ${esc(G.name)}</b> +${f(g)} Sternenstaub. ${esc(G.rule)}`);
+  afterChange();
 });
 $('ready').addEventListener('click', () => openTab('gal'));
 
@@ -259,9 +311,9 @@ function renderAch() {
 function renderStats() {
   const st = S.stats;
   const items = [
-    ['Spielzeit', C.fmtTime(st.playTime)], ['Dieser Lauf', C.fmtTime(st.runTime)], ['Galaxien', st.prestiges],
+    ['Spielzeit', C.fmtTime(st.playTime)], ['Dieser Lauf', C.fmtTime(st.runTime)], ['Galaxien', st.prestiges], ['Galaxie-Typ', C.galaxy(S).name],
     ['Insgesamt verdient', f(S.allEarn)], ['In diesem Lauf', f(S.runEarn)], ['Bester Lauf', f(Math.max(st.bestRun, S.runEarn))],
-    ['Asteroiden (Lauf)', C.asteroid(S).level], ['Klicks', st.clicks.toLocaleString('de-DE')], ['Durch Klicks', f(st.clickEarn)], ['Pro Klick', f(C.clickValue(S))],
+    ['Asteroiden (Lauf)', C.asteroid(S).level], ['Klicks', st.clicks.toLocaleString('de-DE')], ['Kometen', st.comets], ['Durch Klicks', f(st.clickEarn)], ['Pro Klick', f(C.clickValue(S))],
     ['Globaler Multiplikator', '×' + f(C.globalMult(S))], ['Flotten-Bonus', '×' + Math.pow(2, C.fleetLevel(S))], ['Offline-Ertrag', Math.round(C.offlineEff(S) * 100) + '% bis ' + C.offlineCap(S) / 3600 + ' h'],
   ];
   $('stats').innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
@@ -321,7 +373,7 @@ function buildAsteroid(a, animateIn) {
     let fill = lum > .22 ? t.c[1] : lum < -.28 ? t.c[2] : t.c[0];
     if (d > edge - PX * 1.2 && lum < 0) fill = t.c[2];                       // dunklerer Rand unten rechts
     for (const c of craters) if (Math.hypot(x - c.x, y - c.y) < c.r) fill = Math.hypot(x - c.x, y - c.y) < c.r * .55 ? t.c[2] : t.c[0];
-    if (r() < .06) fill = t.ore;                                              // Erzadern
+    if (r() < (t.rare ? .16 : .06)) fill = t.ore;                            // Erzadern (seltene: mehr)
     blocks.push({ x, y, d, fill, gone: false, el: null, key: d / astR + r() * .35 });
     html += `<rect x="${x - PX / 2}" y="${y - PX / 2}" width="${PX}" height="${PX}" fill="${fill}"/>`;
   }
@@ -332,6 +384,7 @@ function buildAsteroid(a, animateIn) {
   // Abbau-Reihenfolge: von außen nach innen
   queue = blocks.slice().sort((p, q) => q.key - p.key);
   claimed = 0;
+  body.classList.toggle('rare', !!t.rare);                                  // seltene Asteroiden leuchten
   if (animateIn && MOTION) { body.classList.remove('astin'); void body.getBBox(); body.classList.add('astin'); }
 }
 
@@ -388,15 +441,21 @@ function stream(n) {
 
 function renderAsteroid() {
   const a = C.asteroid(S);
-  $('astname').textContent = `Asteroid ${a.level + 1} · ${a.type.name}${a.round ? ' ' + 'I'.repeat(Math.min(a.round + 1, 5)) : ''}`;
+  $('astname').textContent = a.rare ? `Asteroid ${a.level + 1} · ★ ${a.type.name} (selten)`
+    : `Asteroid ${a.level + 1} · ${a.type.name}${a.round ? ' ' + 'I'.repeat(Math.min(a.round + 1, 5)) : ''}`;
   $('astbar').style.width = (a.frac * 100).toFixed(1) + '%';
-  $('astbonus').textContent = a.level ? `${a.level} abgebaut · ${pct(a.level * 5)} Ertrag` : `Abbauen für +5% Ertrag`;
+  $('astbonus').textContent = (a.level ? `${a.level} abgebaut${a.rareDone ? ` (${a.rareDone} selten)` : ''} · ${pct(a.total * 100)} Ertrag` : `Abbauen für ${pct(a.bonus * 100)} Ertrag`)
+    + (a.rare ? ` · dieser gibt ${pct(a.bonus * 200)}` : '');
   if (astBusy) return;
   if (astLevel < 0 || a.level < astLevel) { astLevel = a.level; buildAsteroid(a, astLevel >= 0); return; }
   if (a.level > astLevel) {                         // Asteroid komplett abgebaut
     const n = a.level - astLevel, now = performance.now();
+    let rares = 0;                                  // wie viele der abgebauten selten waren
+    for (let k = astLevel; k < a.level; k++) if (C.rareAst(S, k)) rares++;
+    const plus = pct((n + rares) * a.bonus * 100);
     astLevel = a.level;
-    toast(n === 1 ? `<b>Asteroid abgebaut!</b> +5% Ertrag für diese Galaxie` : `<b>${n} Asteroiden abgebaut!</b> +${n * 5}% Ertrag`);
+    toast(rares && n === 1 ? `<b>Seltener Asteroid abgebaut!</b> ${plus} Ertrag für diese Galaxie`
+      : n === 1 ? `<b>Asteroid abgebaut!</b> ${plus} Ertrag für diese Galaxie` : `<b>${n} Asteroiden abgebaut!</b> ${plus} Ertrag`);
     const quick = n > 1 || now - lastLevelAt < 1500 || !MOTION;
     lastLevelAt = now;
     if (quick) { buildAsteroid(C.asteroid(S), MOTION); return; }
@@ -635,11 +694,71 @@ function updateShips(dt) {
   const tb = $('tbeam');
   tb.setAttribute('visibility', on ? 'visible' : 'hidden');
 }
+// ---- Kometen: alle 3–6 min einer; anklicken = volle Belohnung, sonst holt ihn die Station (ein Viertel) ----
+const COMET_DUR = 12;                              // Sekunden vom Auftauchen bis zum Einfangen durch die Station
+const cometWait = () => (C.COMET.minSec + Math.random() * (C.COMET.maxSec - C.COMET.minSec)) * 1000;
+let comet = null, cometAt = performance.now() + cometWait();
+(() => {                                           // Schweif aus Pixeln, nach oben rechts auslaufend
+  let h = '';
+  for (let k = 1; k <= 9; k++) {
+    const sz = 4 - k * .3;
+    h += `<rect x="${(k * 3.2).toFixed(1)}" y="${(-k * 1.3 - sz / 2).toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" fill="${k % 2 ? '#9fe8ff' : '#e9a7ff'}" opacity="${(1 - k / 10).toFixed(2)}"/>`;
+  }
+  $('ctail').innerHTML = h;
+})();
+// Flugbahn: von oben rechts quer über die Szene nach links, leicht gebogen
+function cometPos(u) { return { x: 420 - u * 460, y: 30 + u * 70 + Math.sin(u * Math.PI) * 20 }; }
+function stepComet(now) {
+  if (!comet) {
+    if (now >= cometAt && !baseOn && !$('modal').classList.contains('on')) {   // nur in der Asteroiden-Ansicht
+      comet = { t0: now, kind: Math.random() < .5 ? 'credits' : 'boost', from: null };
+      $('comet').setAttribute('visibility', 'visible');
+      if (S.stats.comets < 3) toast('<b>Ein Komet!</b> Klick ihn an, bevor die Station ihn einfängt.');
+    }
+    return;
+  }
+  const u = (now - comet.t0) / 1000 / COMET_DUR;
+  let p, pulling = false;
+  if (u < .75) p = MOTION ? cometPos(u) : { x: 240, y: 70 };
+  else {                                           // Station zieht ihn per Traktorstrahl heran
+    if (!comet.from) comet.from = comet.p || cometPos(.75);
+    const v = MOTION ? Math.min(1, (u - .75) / .12) : 1;
+    if (v >= 1) { endComet(C.COMET.idleShare); return; }
+    p = { x: comet.from.x + (SX - comet.from.x) * v, y: comet.from.y + (156 - comet.from.y) * v };
+    pulling = true;
+  }
+  // Schweif zeigt immer entgegen der Flugrichtung (gezeichnet ist er nach oben rechts, ca. −22°)
+  if (comet.p && MOTION) {
+    const dx = p.x - comet.p.x, dy = p.y - comet.p.y;
+    if (dx * dx + dy * dy > 0.01) comet.rot = Math.atan2(-dy, -dx) * 180 / Math.PI + 22;
+  }
+  comet.p = p;
+  $('cbody').setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)}) rotate(${(comet.rot || 0).toFixed(0)})`);
+  const b = $('cbeam');
+  b.setAttribute('visibility', pulling ? 'visible' : 'hidden');
+  if (pulling) { b.setAttribute('x1', SX); b.setAttribute('y1', 156); b.setAttribute('x2', p.x.toFixed(1)); b.setAttribute('y2', p.y.toFixed(1)); }
+}
+function endComet(share) {
+  const r = C.catchComet(S, comet.kind, share), p = comet.p || cometPos(0);
+  const what = r.kind === 'boost' ? `×${C.COMET.boost} Ertrag für ${f(r.sec)} s` : `+${f(r.v)} Credits`;
+  toast(share < 1 ? `<b>Die Station hat den Kometen eingefangen:</b> ${what}. Anklicken bringt das Vierfache!` : `<b>Komet gefangen!</b> ${what}`);
+  sparks(p.x, p.y, '#bff3ff');
+  $('comet').setAttribute('visibility', 'hidden');
+  $('cbeam').setAttribute('visibility', 'hidden');
+  comet = null;
+  cometAt = performance.now() + cometWait();
+  render();
+}
+$('cbody').addEventListener('click', e => { e.stopPropagation(); if (comet) endComet(1); });
+$('cbody').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && comet) { e.preventDefault(); endComet(1); } });
+
 let lastFrame = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   if (MOTION && !document.hidden) updateShips(dt);
+  if (!document.hidden) stepComet(performance.now());
+  if (baseOn && MOTION && !document.hidden) moveItems(performance.now());
   requestAnimationFrame(frame);
 }
 
@@ -661,16 +780,149 @@ function renderDyson() {
   $('dystext').textContent = S.b[7] ? (n >= PANELS.length ? 'Dyson-Sphäre vollständig' : `Dyson-Sphäre ${n}/${PANELS.length}`) : '';
 }
 
+// Nebelfarben und Regel der aktuellen Galaxie
+let lookKey = '';
+function renderLook() {
+  if (lookKey === S.galaxy) return;
+  lookKey = S.galaxy;
+  const G = C.galaxy(S);
+  $('neb').firstElementChild.setAttribute('stop-color', G.c[0]);
+  $('neb2').firstElementChild.setAttribute('stop-color', G.c[1]);
+  $('galrule').textContent = G.id === 'normal' ? '' : `${G.name}: ${G.rule}`;
+  $('galrule').style.color = G.dot;
+}
 function renderScene() {
+  const left = C.boostLeft(S);
+  $('boost').textContent = left > 0 ? `Kometen-Schub: ×${C.COMET.boost} Ertrag · noch ${Math.ceil(left)} s` : '';
+  renderLook();
+  renderBase();
   renderStation();
   syncShips();
   renderAsteroid();
   renderDyson();
 }
 
+// ---------- Basis-Ansicht: Produktionskette auf einer Plattform ----------
+// Maschinen in Schlangenlinie (4 Spalten, 3 Reihen), verbunden durch Bänder. Jede Maschine gibt eine
+// eigene Warenform aus; mehr Gebäude = mehr Waren auf dem Band (höchstens 4). Meilensteine: Lichter, Anbauten.
+const BCOL = ['#e0956a', '#62e3d8', '#ffd166', '#e9a7ff', '#7bd88f', '#ff8f6b', '#8fb0f0', '#9fe8ff', '#f3b48d', '#c49aff'];
+const GOODS = ['Erz', 'Eisenerz', 'Metall', 'Fracht', 'Barren', 'Bauteile', 'Schiffe', 'Energie', 'Sternmaterie', 'Raumzeit'];
+const BPOS = [[0, 0], [1, 0], [2, 0], [3, 0], [3, 1], [2, 1], [1, 1], [0, 1], [0, 2], [1, 2]];
+const BGX = 88, BGY = 84, BX = 68, BY = 100;
+const bpos = k => ({ x: BX + BPOS[k][0] * BGX, y: BY + BPOS[k][1] * BGY });
+const bsize = k => 20 + Math.min(6, C.milestonesReached(S.b[k])) * 1.2;   // halbe Kantenlänge
+let baseOn = false, baseKey = '', belts = [];
+// Warenform eines Gebäudes, um (0,0) gezeichnet
+function good(k, s) {
+  const c = BCOL[k], r = 3.2 * (s || 1), R = (r * 1.3).toFixed(1);
+  switch (k % 5) {
+    case 0: return `<circle r="${r}" fill="${c}"/>`;
+    case 1: return `<rect x="${-r}" y="${-r}" width="${2 * r}" height="${2 * r}" fill="${c}"/>`;
+    case 2: return `<path d="M0 -${R}L${R} 0L0 ${R}L-${R} 0Z" fill="${c}"/>`;
+    case 3: return `<path d="M0 -${R}L${(r * 1.2).toFixed(1)} ${r}L${(-r * 1.2).toFixed(1)} ${r}Z" fill="${c}"/>`;
+    default: return `<path d="M${-r} ${-r / 2}L0 ${-r * 1.2}L${r} ${-r / 2}L${r} ${r / 2}L0 ${r * 1.2}L${-r} ${r / 2}Z" fill="${c}"/>`;
+  }
+}
+function renderBase() {
+  if (!baseOn) return;
+  const mt = C.maxTier(S);
+  const key = S.b.map(n => n ? Math.min(6, C.milestonesReached(n)) + ':' + Math.min(4, 1 + Math.floor(Math.log10(n + 1))) : '-').join() + '|' + mt;
+  // Kurzinfo: Anzahl Gebäude und die letzten Stufen der Kette
+  const built = S.b.filter(n => n > 0).length;
+  $('bname').textContent = `Basis · ${built} Gebäude`;
+  const chain = GOODS.filter((_, k) => S.b[k] > 0);
+  $('bchain').textContent = chain.length ? (chain.length > 3 ? '… → ' : '') + chain.slice(-3).join(' → ') : 'Kaufe eine Schürfdrohne';
+  if (key === baseKey) return;
+  baseKey = key;
+  let h = '';
+  const r = rng(99);
+  for (let k = 0; k < 60; k++) h += `<circle cx="${(r() * 400).toFixed(0)}" cy="${(r() * 330).toFixed(0)}" r="${(r() * .9 + .3).toFixed(1)}" fill="#fff" opacity=".35"/>`;
+  // schwebende Plattform mit Raster
+  h += `<rect x="22" y="68" width="356" height="244" rx="14" fill="#1e1624"/><rect x="22" y="64" width="356" height="244" rx="14" fill="#2b2031" stroke="#3e3047"/>`;
+  for (let x = 32; x < 372; x += 13) h += `<path d="M${x} 70V302" stroke="#34283b" stroke-width=".6"/>`;
+  for (let y = 76; y < 304; y += 13) h += `<path d="M28 ${y}H372" stroke="#34283b" stroke-width=".6"/>`;
+  // Bänder zwischen aufeinanderfolgenden Gebäuden; Waren nur, wenn beide gebaut sind
+  belts = [];
+  let items = '';
+  for (let k = 0; k < 9; k++) {
+    const a = bpos(k), b = bpos(k + 1), on = S.b[k] > 0 && S.b[k + 1] > 0;
+    h += `<path d="M${a.x} ${a.y}L${b.x} ${b.y}" stroke="${on ? '#4a3a52' : '#3a2c40'}" stroke-width="11" stroke-linecap="round"/>`;
+    if (!on) continue;
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy), ux = dx / len, uy = dy / len;
+    for (let t = 24; t < len - 22; t += 10) {                 // Pfeile in Laufrichtung
+      const px = a.x + ux * t, py = a.y + uy * t;
+      h += `<path d="M${(px - ux * 2 - uy * 3).toFixed(1)} ${(py - uy * 2 + ux * 3).toFixed(1)}L${(px + ux * 1).toFixed(1)} ${(py + uy * 1).toFixed(1)}L${(px - ux * 2 + uy * 3).toFixed(1)} ${(py - uy * 2 - ux * 3).toFixed(1)}" fill="none" stroke="#5c4a66" stroke-width="1"/>`;
+    }
+    const sa = bsize(k), sb = bsize(k + 1);
+    const belt = { x0: a.x + ux * sa, y0: a.y + uy * sa, x1: b.x - ux * sb, y1: b.y - uy * sb, n: Math.min(4, 1 + Math.floor(Math.log10(S.b[k] + 1))), first: 0 };
+    belt.len = Math.hypot(belt.x1 - belt.x0, belt.y1 - belt.y0);
+    belt.first = belts.reduce((s, q) => s + q.n, 0);
+    belts.push(belt);
+    for (let i = 0; i < belt.n; i++) items += `<g class="item">${good(k)}</g>`;
+  }
+  // Maschinen; Beschriftungen kommen zuletzt, damit Waren sie nicht überdecken
+  let labels = '';
+  for (let k = 0; k < 10; k++) {
+    const { x, y } = bpos(k), c = BCOL[k], name = C.BUILDINGS[k].name;
+    if (k >= mt || !S.b[k]) {                                  // Bauplatz bzw. in dieser Galaxie gesperrt
+      h += `<rect x="${x - 20}" y="${y - 20}" width="40" height="40" rx="7" fill="none" stroke="${k >= mt ? '#8a4a5a' : '#6d5e68'}" stroke-dasharray="4 3"/>
+        <text x="${x}" y="${y + 3}" text-anchor="middle" font-size="8" fill="#6d5e68" font-family="Inter,sans-serif">${k >= mt ? 'gesperrt' : 'Bauplatz'}</text>`;
+      continue;
+    }
+    const ms = Math.min(6, C.milestonesReached(S.b[k])), s = bsize(k);
+    let g = `<rect x="${-s}" y="${-s + 3}" width="${2 * s}" height="${2 * s}" rx="8" fill="#120c16" opacity=".6"/>
+      <rect class="frame" x="${-s}" y="${-s}" width="${2 * s}" height="${2 * s}" rx="8" fill="#3a2c40" stroke="${c}" stroke-width="1.6"/>
+      <rect x="${-s + 5}" y="${-s + 5}" width="${2 * s - 10}" height="${2 * s - 10}" rx="5" fill="#241a2a"/>
+      <circle r="${(s * .42).toFixed(1)}" fill="none" stroke="${c}" stroke-width="2.4" opacity=".9"/>${good(k, 1.3)}`;
+    for (let m = 0; m < ms; m++) g += `<circle cx="${-s + 7 + m * 6}" cy="${s - 4}" r="1.6" fill="${m % 2 ? '#62e3d8' : '#ffd166'}"${MOTION ? ` class="blink" style="animation-delay:${(m * .3).toFixed(1)}s"` : ''}/>`;
+    if (ms >= 3) g += `<rect x="${s - 2}" y="-8" width="6" height="16" rx="2" fill="${c}" opacity=".7"/>`;      // Anbau
+    if (ms >= 5) g += `<rect x="-8" y="${-s - 4}" width="16" height="6" rx="2" fill="${c}" opacity=".7"/>`;     // zweiter Anbau
+    h += `<g class="mach" data-i="${k}" role="button" tabindex="0" aria-label="${esc(name)}: ${S.b[k]} Stück, zum Gebäude springen" transform="translate(${x} ${y})">${g}</g>`;
+    labels += `<text x="${x}" y="${y - s - 5}" text-anchor="middle" font-size="7.5" fill="#cdbcc7" stroke="#2b2031" stroke-width="2.5" paint-order="stroke" font-family="Inter,sans-serif" pointer-events="none">${esc(name)} · ${f(S.b[k])}</text>`;
+  }
+  $('base').innerHTML = h + `<g id="bitems">${items}</g>` + labels;
+  moveItems(performance.now());
+}
+// Waren wandern über die Bänder (ohne Bewegung: feste Abstände)
+function moveItems(now) {
+  const els = $('bitems') ? $('bitems').children : [];
+  for (const b of belts) {
+    const shift = MOTION ? (now / 1000 * 22 / b.len) % 1 : 0;
+    for (let i = 0; i < b.n; i++) {
+      const u = (i / b.n + shift) % 1, el = els[b.first + i];
+      if (el) el.setAttribute('transform', `translate(${(b.x0 + (b.x1 - b.x0) * u).toFixed(1)} ${(b.y0 + (b.y1 - b.y0) * u).toFixed(1)})`);
+    }
+  }
+}
+function setView(base) {
+  baseOn = base;
+  $('sky').classList.toggle('base', base);
+  $('vast').setAttribute('aria-pressed', String(!base));
+  $('vbase').setAttribute('aria-pressed', String(base));
+  baseKey = '';
+  renderBase();
+}
+$('vast').addEventListener('click', () => setView(false));
+$('vbase').addEventListener('click', () => setView(true));
+// Maschine antippen: zum Gebäude in der Liste springen
+function jumpTo(el) {
+  const i = +el.dataset.i;
+  openTab('bau');
+  const row = $('bld' + i);
+  row.scrollIntoView({ block: 'center', behavior: MOTION ? 'smooth' : 'auto' });
+  row.classList.remove('pulse'); void row.offsetWidth; row.classList.add('pulse');
+}
+$('base').addEventListener('click', e => { const m = e.target.closest('.mach'); if (m) jumpTo(m); });
+$('base').addEventListener('keydown', e => { const m = e.target.closest('.mach'); if (m && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); jumpTo(m); } });
+
 // ---------- Galaxie-Karte ----------
 const GAL_NAMES = ['Velora', 'Kathis', 'Orvane', 'Zentha', 'Lyrax', 'Draveth', 'Sunari', 'Nevos', 'Aribo', 'Thalos', 'Mirak', 'Quessa', 'Ishtra', 'Calyx', 'Yrvane', 'Selphis', 'Okaru', 'Pheron', 'Vashti', 'Elunor', 'Tarkis', 'Nymeris', 'Xolara', 'Brevan'];
 const galName = k => GAL_NAMES[k % GAL_NAMES.length] + (k >= GAL_NAMES.length ? ' ' + 'I'.repeat(Math.min(5, Math.floor(k / GAL_NAMES.length) + 1)) : '');
+// Farbe eines vergangenen Laufs: Galaxie-Typ aus dem Verlauf, ältere Läufe in den früheren Farben
+function histColor(k, N) {
+  const id = S.galHist[k - (N - S.galHist.length)];
+  return id ? C.GAL_BY_ID[id].dot : ['#ffd166', '#62e3d8', '#e9a7ff', '#e0956a'][k % 4];
+}
 let mapKey = -1;
 function renderMap() {
   const N = S.stats.prestiges;
@@ -684,14 +936,17 @@ function renderMap() {
   for (let k = start; k < start + K; k++) {
     const [x, y] = pos(k), X = x.toFixed(1), Y = y.toFixed(1);
     if (k <= N) path += (k === start ? 'M' : 'L') + X + ' ' + Y;
-    if (k < N) dots += `<circle cx="${X}" cy="${Y}" r="4" fill="${['#ffd166', '#62e3d8', '#e9a7ff', '#e0956a'][k % 4]}"/>`;
-    else if (k === N) dots += `<circle cx="${X}" cy="${Y}" r="10" fill="none" stroke="#e9a7ff" stroke-width="1.5" class="blink"/><circle cx="${X}" cy="${Y}" r="5" fill="#fff"/><text x="${X}" y="${(y - 16).toFixed(1)}" text-anchor="middle" font-size="12" fill="#f1e8ef" font-family="Oxanium,sans-serif">${galName(N)}</text>`;
+    if (k < N) dots += `<circle cx="${X}" cy="${Y}" r="4" fill="${histColor(k, N)}"/>`;
+    else if (k === N) dots += `<circle cx="${X}" cy="${Y}" r="10" fill="none" stroke="${C.galaxy(S).dot}" stroke-width="1.5" class="blink"/><circle cx="${X}" cy="${Y}" r="5" fill="#fff"/><text x="${X}" y="${(y - 16).toFixed(1)}" text-anchor="middle" font-size="12" fill="#f1e8ef" font-family="Oxanium,sans-serif">${galName(N)}</text>`;
     else dots += `<circle cx="${X}" cy="${Y}" r="2.2" fill="#a8959f" opacity=".5"/>`;
   }
   const [nx, ny] = pos(N + 1);
   path += ` M${pos(N)[0].toFixed(1)} ${pos(N)[1].toFixed(1)}L${nx.toFixed(1)} ${ny.toFixed(1)}`;
   $('gmap').innerHTML = bg + `<path d="${path}" fill="none" stroke="#e9a7ff" stroke-opacity=".55" stroke-width="1.4" stroke-dasharray="3 3"/>${dots}`;
-  $('gmapinfo').textContent = `Du bist in Galaxie ${N + 1}: ${galName(N)}. ${N ? `${N} Galaxie${N > 1 ? 'n' : ''} hinter dir.` : 'Deine erste Galaxie – starte eine neue, sobald sich der Staub lohnt.'}`;
+  const G = C.galaxy(S);
+  // nächste Galaxie-Art, die noch nicht angeboten wird
+  const soon = C.GALAXIES.filter(g => g.need > N + 1 && isFinite(g.need)).sort((a, b) => a.need - b.need)[0];
+  $('gmapinfo').textContent = `Du bist in Galaxie ${N + 1}: ${galName(N)}${G.id === 'normal' ? '' : ` (${G.name} – ${G.rule})`}. ${N ? `${N} Galaxie${N > 1 ? 'n' : ''} hinter dir.` : 'Deine erste Galaxie – starte eine neue, sobald sich der Staub lohnt.'}${soon ? ` Ab dem ${soon.need}. Prestige wartet eine neue Galaxie-Art.` : ''}`;
 }
 
 // ---------- Nächstes Ziel ----------
@@ -750,7 +1005,7 @@ function render(force) {
   renderScene();
   const gain = C.dustGain(S);
   $('ready').classList.toggle('on', gain >= 1);
-  $('ready').textContent = `Prestige bereit: +${f(gain)} Sternenstaub (Bonus ${pct(S.dust * 10)} → ${pct((S.dust + gain) * 10)}). Zur Galaxie →`;
+  $('ready').textContent = `Prestige bereit: +${f(gain)} Sternenstaub (Bonus ${dustPct(S.dust)} → ${dustPct(S.dust + gain)}). Zur Galaxie →`;
   $('dotgal').classList.toggle('on', gain >= Math.max(1, S.dust * 0.5));
   $('dotupg').classList.toggle('on', C.visibleUpgrades(S, 6).some(u => u.cost <= S.cr));
   if (tab === 'bau') renderBuildings(inc);
