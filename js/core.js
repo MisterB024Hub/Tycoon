@@ -4,7 +4,7 @@ const Core = (function () {
 
   const VERSION = 1;                                   // Version des Spielstand-Formats – nicht erhöhen
   // Spielversion für die Anzeige: bei jedem Commit um 1 erhöhen, passend zu CHANGELOG.md
-  const SPIELVERSION = { nr: 11, datum: '16.12.2026' };
+  const SPIELVERSION = { nr: 12, datum: '16.12.2026' };
   const TIER = { c0: 15, cm: 15, p0: 0.5, pm: 6 };
   const BAL = { bUpBase: 2, bUpStep: 2, gUpBase: 1e4, gUpStep: 100, dustDiv: 1e9, dustExp: 0.22, dustK: 1.5, dustBonus: 0.1, glanzMul: 1.25, glanzScale: 2 };
   if (typeof process !== 'undefined' && process.env && process.env.BAL) Object.assign(BAL, JSON.parse(process.env.BAL));
@@ -118,7 +118,7 @@ const Core = (function () {
 
   // ---------- Asteroiden-Stufen ----------
   // Jeder komplett abgebaute Asteroid gibt +5% Ertrag bis zur nächsten Galaxie.
-  const AST = { h0: 500, step: 10, bonus: 0.05 };
+  const AST = { h0: 500, step: 10, bonus: 0.05, rare: 0.1 };   // rare = Chance auf einen seltenen Asteroiden
   const AST_TYPES = [
     { name: 'Gestein',   c: ['#8c6150', '#a87a66', '#6e4a3d'], ore: '#d9b8a3' },
     { name: 'Eisen',     c: ['#6f6a73', '#8b858f', '#55505a'], ore: '#e0956a' },
@@ -129,13 +129,48 @@ const Core = (function () {
     { name: 'Plasma',    c: ['#a8335f', '#d14f7f', '#7d2245'], ore: '#ffd1e3' },
     { name: 'Dunkle Materie', c: ['#2b2438', '#3e3450', '#1c1726'], ore: '#62e3d8' },
   ];
+  // Seltene Asteroiden: doppelter Asteroiden-Bonus
+  const AST_RARE = [
+    { name: 'Goldader',       c: ['#b08a2a', '#e0b84a', '#7d5e12'], ore: '#fff3c4', rare: true },
+    { name: 'Kristall-Riese', c: ['#5a7ac2', '#8fb0f0', '#3b558f'], ore: '#ffffff', rare: true },
+  ];
+  // Ist der Asteroid dieser Stufe selten? Fest pro Spielstand, Lauf und Stufe (neu laden würfelt nicht neu)
+  function rareAst(s, level) {
+    if (!level) return false;
+    let h = (s.seed ^ Math.imul(s.stats.prestiges + 1, 2654435761) ^ Math.imul(level, 40503)) >>> 0;
+    h = Math.imul(h ^ (h >>> 16), 2246822507) >>> 0;
+    h = Math.imul(h ^ (h >>> 13), 3266489909) >>> 0;
+    return ((h ^ (h >>> 16)) >>> 0) / 4294967296 < AST.rare;
+  }
   function asteroid(s) {
     const e = s.runEarn, g = galaxy(s), step = g.astStep || AST.step;
     const level = e < AST.h0 ? 0 : Math.floor(Math.log10(e / AST.h0) / Math.log10(step)) + 1;
     const prev = level ? AST.h0 * Math.pow(step, level - 1) : 0;
     const next = AST.h0 * Math.pow(step, level);
-    return { level, bonus: g.astBonus || AST.bonus, frac: Math.max(0, Math.min(1, (e - prev) / (next - prev))), next, type: AST_TYPES[level % AST_TYPES.length], round: Math.floor(level / AST_TYPES.length) };
+    const bonus = g.astBonus || AST.bonus, rare = rareAst(s, level);
+    let rareDone = 0;
+    for (let k = 1; k < level; k++) if (rareAst(s, k)) rareDone++;
+    // total = gesamter Asteroiden-Bonus dieses Laufs (seltene zählen doppelt)
+    return { level, bonus, rare, rareDone, total: bonus * (level + rareDone), frac: Math.max(0, Math.min(1, (e - prev) / (next - prev))), next, type: rare ? AST_RARE[level % AST_RARE.length] : AST_TYPES[level % AST_TYPES.length], round: Math.floor(level / AST_TYPES.length) };
   }
+
+  // ---------- Kometen ----------
+  // Ein Komet bringt zufällig sofort Credits (credits Sekunden Ertrag) oder einen Schub (×boost für boostSec).
+  // Fängt ihn die Station allein ein (niemand klickt), gibt es idleShare der Belohnung.
+  const COMET = { credits: 60, boost: 2, boostSec: 30, idleShare: 0.25, minSec: 180, maxSec: 360 };
+  function catchComet(s, kind, share) {
+    share = share || 1;
+    s.stats.comets++;
+    if (kind === 'boost') {
+      const sec = COMET.boostSec * share;
+      s.boostEnd = Math.max(s.boostEnd, s.stats.playTime) + sec;
+      return { kind, sec };
+    }
+    const v = income(s) * COMET.credits * share;
+    earn(s, v);
+    return { kind: 'credits', v };
+  }
+  function boostLeft(s) { return Math.max(0, s.boostEnd - s.stats.playTime); }
 
   // ---------- Galaxie-Typen ----------
   // Nach jedem Prestige wählt man aus 3 zufälligen Galaxien. Jede hat einen Vor- und einen Nachteil.
@@ -179,9 +214,10 @@ const Core = (function () {
       tal: {},            // Talentstufen
       ach: {},            // freigeschaltete Erfolge
       auto: { bau: true, upg: true },
-      stats: { clicks: 0, prestiges: 0, playTime: 0, runTime: 0, bestRun: 0, fastest: 0, clickEarn: 0 },
+      stats: { clicks: 0, prestiges: 0, playTime: 0, runTime: 0, bestRun: 0, fastest: 0, clickEarn: 0, comets: 0 },
       last: Date.now(),
       opt: { buy: 1, notation: 'de' },
+      boostEnd: 0,        // Kometen-Schub gilt bis zu dieser Spielzeit (s)
       galaxy: 'normal',   // Galaxie-Typ dieses Laufs
       galHist: [],        // Galaxie-Typen der letzten Läufe (für die Karte)
       seed: Math.floor(Math.random() * 2e9) + 1,   // für die Galaxie-Angebote
@@ -220,8 +256,8 @@ const Core = (function () {
     m *= BAL.glanzMul ? Math.pow(BAL.glanzMul, lv(s, 'glanz')) : 1 + 0.5 * lv(s, 'glanz');
     m *= 1 + ACH_BONUS * Object.keys(s.ach).length;
     m *= Math.pow(2, fleetLevel(s));
-    const a = asteroid(s);
-    m *= 1 + a.bonus * a.level;
+    m *= 1 + asteroid(s).total;
+    if (s.boostEnd > s.stats.playTime) m *= COMET.boost;    // Kometen-Schub
     m *= galaxy(s).inc || 1;
     return m * um.g;
   }
@@ -432,7 +468,7 @@ const Core = (function () {
     s.opt = Object.assign(newState().opt, d.opt || {});
     s.auto = Object.assign(newState().auto, d.auto || {});
     s.b = BUILDINGS.map((_, i) => Math.max(0, Math.floor(+((d.b || [])[i]) || 0)));
-    for (const k of ['cr', 'runEarn', 'allEarn', 'dust', 'dustSpent']) if (!isFinite(s[k])) s[k] = 0;
+    for (const k of ['cr', 'runEarn', 'allEarn', 'dust', 'dustSpent', 'boostEnd']) if (!isFinite(s[k])) s[k] = 0;
     if (!GAL_BY_ID[s.galaxy]) s.galaxy = 'normal';
     if (!Array.isArray(s.galHist)) s.galHist = [];
     s.galHist = s.galHist.filter(id => GAL_BY_ID[id]);
@@ -475,7 +511,7 @@ const Core = (function () {
   }
 
   return {
-    VERSION, SPIELVERSION, BAL, TIER, AST, AST_TYPES, asteroid, GALAXIES, GAL_BY_ID, galaxy, galaxyOffers, maxTier, BUILDINGS, UPGRADES, UPG_BY_ID, TALENTS, TAL_BY_ID, ACHIEVEMENTS, ACH_BY_ID, FLEET, DUST_BONUS, ACH_BONUS,
+    VERSION, SPIELVERSION, BAL, TIER, AST, AST_TYPES, asteroid, rareAst, AST_RARE, COMET, catchComet, boostLeft, GALAXIES, GAL_BY_ID, galaxy, galaxyOffers, maxTier, BUILDINGS, UPGRADES, UPG_BY_ID, TALENTS, TAL_BY_ID, ACHIEVEMENTS, ACH_BY_ID, FLEET, DUST_BONUS, ACH_BONUS,
     newState, lv, income, buildingIncome, buildingMult, globalMult, msFactor, fleetLevel,
     milestonesReached, nextMilestone, prevMilestone, cost, maxBuy, buyAmount, buy, buyUpgrade, upgradeAvailable, visibleUpgrades,
     click, clickValue, buyTalent, talentCost, dustGain, earnForNextDust, upMults, prestige, bestBuilding, automate,

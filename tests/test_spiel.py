@@ -61,7 +61,7 @@ with sync_playwright() as p:
     # 2. Mittleres Spiel: Prestige, Talente, Export/Import
     state = pg.evaluate("""() => { const s = Core.newState(); s.cr = 3e9; s.b = [160,120,100,75,52,30,8,0,0,0];
       s.dust = 40; s.dustSpent = 10; s.tal = {glanz: 3, autobau: 1, kapital: 1}; s.runEarn = 5e11; s.allEarn = 8e12;
-      s.stats.prestiges = 4; s.stats.clicks = 900;
+      s.stats.prestiges = 4; s.stats.clicks = 900; s.seed = 2;   // Seed 2: Sturmnebel („Neu“) ist die erste Karte
       for (const u of Core.UPGRADES) if (u.cost < 1e8 && Core.upgradeAvailable(s, u)) s.up[u.id] = 1;
       return Core.serialize(s); }""")
     q = mit_spielstand(br, state, viewport={'width': 1280, 'height': 860})
@@ -83,7 +83,7 @@ with sync_playwright() as p:
     karten = q.locator('#mcards .galcard')
     check(karten.count() == 3, 'Prestige bietet 3 Galaxien zur Wahl')
     q.screenshot(path=str(SHOTS / 'galaxie_wahl.png'))
-    name = karten.first.locator('b').inner_text()
+    name = karten.first.locator('b').evaluate('e => e.firstChild.textContent').strip()   # ohne Abzeichen „Neu“
     nebel = q.eval_on_selector('#neb stop', 'e => e.getAttribute("stop-color")')
     karten.first.click(); q.wait_for_timeout(800)
     check(q.inner_text('#dustv') != vorher, 'Prestige gibt Sternenstaub')
@@ -124,6 +124,36 @@ with sync_playwright() as p:
     alt.keyboard.press('Escape'); alt.click('[data-tab="opt"]'); alt.wait_for_timeout(300)
     check('Heimatgalaxie' in alt.inner_text('#stats'), 'Alter Spielstand lädt als Heimatgalaxie')
     alt.close()
+
+    # 2d. Seltener Asteroid: Name mit „selten“, Asteroid leuchtet
+    selten = pg.evaluate("""() => { const s = Core.newState(); s.b = [30,10,0,0,0,0,0,0,0,0];
+      for (s.seed = 1; ; s.seed++) { s.runEarn = 6e3; if (Core.asteroid(s).rare) break; }
+      return Core.serialize(s); }""")
+    sa = mit_spielstand(br, selten, viewport={'width': 1280, 'height': 860})
+    sa.keyboard.press('Escape'); sa.wait_for_timeout(400)
+    check('selten' in sa.inner_text('#astname') and 'rare' in sa.get_attribute('#astbody', 'class'), 'Seltener Asteroid wird angezeigt')
+    sa.close()
+
+    # 2e. Kometen: Zeit vorspulen, Komet anklicken; der nächste wird von der Station eingefangen
+    ko = br.new_page(viewport={'width': 1280, 'height': 860})
+    ko.on('pageerror', lambda e: fehler.append(str(e)))
+    ko.clock.install()
+    ko.add_init_script("if(!sessionStorage.getItem('x')){sessionStorage.setItem('x',1);localStorage.setItem('%s', %s)}" % (KEY, json.dumps(early)))
+    ko.goto(URL); ko.keyboard.press('Escape')
+    def warte_auf_komet():
+        for _ in range(400):                          # in Sekundenschritten bis höchstens 6:40 min
+            ko.clock.run_for(1000)
+            if ko.get_attribute('#comet', 'visibility') == 'visible':
+                return True
+        return False
+    check(warte_auf_komet(), 'Komet erscheint nach spätestens 6 min')
+    ko.screenshot(path=str(SHOTS / 'komet.png'))
+    ko.clock.run_for(3000)                          # Komet ist jetzt mitten im Bild
+    ko.click('#cbody', force=True); ko.clock.run_for(300)
+    check('Komet gefangen' in ko.inner_text('#toasts') and ko.get_attribute('#comet', 'visibility') == 'hidden', 'Komet anklicken gibt die Belohnung')
+    warte_auf_komet(); ko.clock.run_for(13_000)
+    check('Station hat den Kometen eingefangen' in ko.inner_text('#toasts'), 'Station fängt nicht angeklickte Kometen ein')
+    ko.close()
 
     # 3. Spätes Spiel: viele Gebäude, Dyson-Sphäre, Traktorstrahl
     late = pg.evaluate("""() => { const s = Core.newState(); s.b = [400,320,300,260,250,210,170,160,130,120];

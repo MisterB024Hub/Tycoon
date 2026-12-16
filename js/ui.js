@@ -289,7 +289,7 @@ function renderStats() {
   const items = [
     ['Spielzeit', C.fmtTime(st.playTime)], ['Dieser Lauf', C.fmtTime(st.runTime)], ['Galaxien', st.prestiges], ['Galaxie-Typ', C.galaxy(S).name],
     ['Insgesamt verdient', f(S.allEarn)], ['In diesem Lauf', f(S.runEarn)], ['Bester Lauf', f(Math.max(st.bestRun, S.runEarn))],
-    ['Asteroiden (Lauf)', C.asteroid(S).level], ['Klicks', st.clicks.toLocaleString('de-DE')], ['Durch Klicks', f(st.clickEarn)], ['Pro Klick', f(C.clickValue(S))],
+    ['Asteroiden (Lauf)', C.asteroid(S).level], ['Klicks', st.clicks.toLocaleString('de-DE')], ['Kometen', st.comets], ['Durch Klicks', f(st.clickEarn)], ['Pro Klick', f(C.clickValue(S))],
     ['Globaler Multiplikator', '×' + f(C.globalMult(S))], ['Flotten-Bonus', '×' + Math.pow(2, C.fleetLevel(S))], ['Offline-Ertrag', Math.round(C.offlineEff(S) * 100) + '% bis ' + C.offlineCap(S) / 3600 + ' h'],
   ];
   $('stats').innerHTML = items.map(([k, v]) => `<div><small>${k}</small><b>${v}</b></div>`).join('');
@@ -349,7 +349,7 @@ function buildAsteroid(a, animateIn) {
     let fill = lum > .22 ? t.c[1] : lum < -.28 ? t.c[2] : t.c[0];
     if (d > edge - PX * 1.2 && lum < 0) fill = t.c[2];                       // dunklerer Rand unten rechts
     for (const c of craters) if (Math.hypot(x - c.x, y - c.y) < c.r) fill = Math.hypot(x - c.x, y - c.y) < c.r * .55 ? t.c[2] : t.c[0];
-    if (r() < .06) fill = t.ore;                                              // Erzadern
+    if (r() < (t.rare ? .16 : .06)) fill = t.ore;                            // Erzadern (seltene: mehr)
     blocks.push({ x, y, d, fill, gone: false, el: null, key: d / astR + r() * .35 });
     html += `<rect x="${x - PX / 2}" y="${y - PX / 2}" width="${PX}" height="${PX}" fill="${fill}"/>`;
   }
@@ -360,6 +360,7 @@ function buildAsteroid(a, animateIn) {
   // Abbau-Reihenfolge: von außen nach innen
   queue = blocks.slice().sort((p, q) => q.key - p.key);
   claimed = 0;
+  body.classList.toggle('rare', !!t.rare);                                  // seltene Asteroiden leuchten
   if (animateIn && MOTION) { body.classList.remove('astin'); void body.getBBox(); body.classList.add('astin'); }
 }
 
@@ -416,15 +417,21 @@ function stream(n) {
 
 function renderAsteroid() {
   const a = C.asteroid(S);
-  $('astname').textContent = `Asteroid ${a.level + 1} · ${a.type.name}${a.round ? ' ' + 'I'.repeat(Math.min(a.round + 1, 5)) : ''}`;
+  $('astname').textContent = a.rare ? `Asteroid ${a.level + 1} · ★ ${a.type.name} (selten)`
+    : `Asteroid ${a.level + 1} · ${a.type.name}${a.round ? ' ' + 'I'.repeat(Math.min(a.round + 1, 5)) : ''}`;
   $('astbar').style.width = (a.frac * 100).toFixed(1) + '%';
-  $('astbonus').textContent = a.level ? `${a.level} abgebaut · ${pct(a.level * a.bonus * 100)} Ertrag` : `Abbauen für ${pct(a.bonus * 100)} Ertrag`;
+  $('astbonus').textContent = (a.level ? `${a.level} abgebaut${a.rareDone ? ` (${a.rareDone} selten)` : ''} · ${pct(a.total * 100)} Ertrag` : `Abbauen für ${pct(a.bonus * 100)} Ertrag`)
+    + (a.rare ? ` · dieser gibt ${pct(a.bonus * 200)}` : '');
   if (astBusy) return;
   if (astLevel < 0 || a.level < astLevel) { astLevel = a.level; buildAsteroid(a, astLevel >= 0); return; }
   if (a.level > astLevel) {                         // Asteroid komplett abgebaut
     const n = a.level - astLevel, now = performance.now();
+    let rares = 0;                                  // wie viele der abgebauten selten waren
+    for (let k = astLevel; k < a.level; k++) if (C.rareAst(S, k)) rares++;
+    const plus = pct((n + rares) * a.bonus * 100);
     astLevel = a.level;
-    toast(n === 1 ? `<b>Asteroid abgebaut!</b> ${pct(a.bonus * 100)} Ertrag für diese Galaxie` : `<b>${n} Asteroiden abgebaut!</b> ${pct(n * a.bonus * 100)} Ertrag`);
+    toast(rares && n === 1 ? `<b>Seltener Asteroid abgebaut!</b> ${plus} Ertrag für diese Galaxie`
+      : n === 1 ? `<b>Asteroid abgebaut!</b> ${plus} Ertrag für diese Galaxie` : `<b>${n} Asteroiden abgebaut!</b> ${plus} Ertrag`);
     const quick = n > 1 || now - lastLevelAt < 1500 || !MOTION;
     lastLevelAt = now;
     if (quick) { buildAsteroid(C.asteroid(S), MOTION); return; }
@@ -663,11 +670,65 @@ function updateShips(dt) {
   const tb = $('tbeam');
   tb.setAttribute('visibility', on ? 'visible' : 'hidden');
 }
+// ---- Kometen: alle 3–6 min einer; anklicken = volle Belohnung, sonst holt ihn die Station (ein Viertel) ----
+const COMET_DUR = 12;                              // Sekunden vom Auftauchen bis zum Einfangen durch die Station
+const cometWait = () => (C.COMET.minSec + Math.random() * (C.COMET.maxSec - C.COMET.minSec)) * 1000;
+let comet = null, cometAt = performance.now() + cometWait();
+(() => {                                           // Schweif aus Pixeln, nach oben rechts auslaufend
+  let h = '';
+  for (let k = 1; k <= 9; k++) {
+    const sz = 4 - k * .3;
+    h += `<rect x="${(k * 3.2).toFixed(1)}" y="${(-k * 1.3 - sz / 2).toFixed(1)}" width="${sz.toFixed(1)}" height="${sz.toFixed(1)}" fill="${k % 2 ? '#9fe8ff' : '#e9a7ff'}" opacity="${(1 - k / 10).toFixed(2)}"/>`;
+  }
+  $('ctail').innerHTML = h;
+})();
+// Flugbahn: von oben rechts quer über die Szene nach links, leicht gebogen
+function cometPos(u) { return { x: 420 - u * 460, y: 30 + u * 70 + Math.sin(u * Math.PI) * 20 }; }
+function stepComet(now) {
+  if (!comet) {
+    if (now >= cometAt && !$('modal').classList.contains('on')) {
+      comet = { t0: now, kind: Math.random() < .5 ? 'credits' : 'boost', from: null };
+      $('comet').setAttribute('visibility', 'visible');
+      if (S.stats.comets < 3) toast('<b>Ein Komet!</b> Klick ihn an, bevor die Station ihn einfängt.');
+    }
+    return;
+  }
+  const u = (now - comet.t0) / 1000 / COMET_DUR;
+  let p, pulling = false;
+  if (u < .75) p = MOTION ? cometPos(u) : { x: 240, y: 70 };
+  else {                                           // Station zieht ihn per Traktorstrahl heran
+    if (!comet.from) comet.from = comet.p || cometPos(.75);
+    const v = MOTION ? Math.min(1, (u - .75) / .12) : 1;
+    if (v >= 1) { endComet(C.COMET.idleShare); return; }
+    p = { x: comet.from.x + (SX - comet.from.x) * v, y: comet.from.y + (156 - comet.from.y) * v };
+    pulling = true;
+  }
+  comet.p = p;
+  $('cbody').setAttribute('transform', `translate(${p.x.toFixed(1)} ${p.y.toFixed(1)})`);
+  const b = $('cbeam');
+  b.setAttribute('visibility', pulling ? 'visible' : 'hidden');
+  if (pulling) { b.setAttribute('x1', SX); b.setAttribute('y1', 156); b.setAttribute('x2', p.x.toFixed(1)); b.setAttribute('y2', p.y.toFixed(1)); }
+}
+function endComet(share) {
+  const r = C.catchComet(S, comet.kind, share), p = comet.p || cometPos(0);
+  const what = r.kind === 'boost' ? `×${C.COMET.boost} Ertrag für ${f(r.sec)} s` : `+${f(r.v)} Credits`;
+  toast(share < 1 ? `<b>Die Station hat den Kometen eingefangen:</b> ${what}. Anklicken bringt das Vierfache!` : `<b>Komet gefangen!</b> ${what}`);
+  sparks(p.x, p.y, '#bff3ff');
+  $('comet').setAttribute('visibility', 'hidden');
+  $('cbeam').setAttribute('visibility', 'hidden');
+  comet = null;
+  cometAt = performance.now() + cometWait();
+  render();
+}
+$('cbody').addEventListener('click', e => { e.stopPropagation(); if (comet) endComet(1); });
+$('cbody').addEventListener('keydown', e => { if ((e.key === 'Enter' || e.key === ' ') && comet) { e.preventDefault(); endComet(1); } });
+
 let lastFrame = performance.now();
 function frame(now) {
   const dt = Math.min(0.1, (now - lastFrame) / 1000);
   lastFrame = now;
   if (MOTION && !document.hidden) updateShips(dt);
+  if (!document.hidden) stepComet(performance.now());
   requestAnimationFrame(frame);
 }
 
@@ -701,6 +762,8 @@ function renderLook() {
   $('galrule').style.color = G.dot;
 }
 function renderScene() {
+  const left = C.boostLeft(S);
+  $('boost').textContent = left > 0 ? `Kometen-Schub: ×${C.COMET.boost} Ertrag · noch ${Math.ceil(left)} s` : '';
   renderLook();
   renderStation();
   syncShips();

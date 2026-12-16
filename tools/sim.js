@@ -40,6 +40,10 @@ function bestAction(s) {
   return best;
 }
 
+// Kometen: aktiver Spieler (alle ≤ 5 s) klickt jeden an, sonst fängt die Station ihn mit einem Viertel ein.
+// KOMET=aus schaltet sie ab.
+const KOMET = process.env.KOMET !== 'aus';
+let nextComet = C.COMET.minSec + rand() * (C.COMET.maxSec - C.COMET.minSec);
 let t = 0, lastEvent = 0, runStart = 0, maxGap = 0, gaps = [], events = 0;
 const runs = [];
 const END = HOURS * 3600;
@@ -47,6 +51,10 @@ while (t < END) {
   if (t < 120 && CHECK <= 5) { for (let k = 0; k < 4; k++) C.click(s); }
   C.tick(s, 1);
   t++;
+  if (KOMET && t >= nextComet) {
+    C.catchComet(s, rand() < 0.5 ? 'credits' : 'boost', CHECK <= 5 ? 1 : C.COMET.idleShare);
+    nextComet = t + C.COMET.minSec + rand() * (C.COMET.maxSec - C.COMET.minSec);
+  }
   if (t % CHECK === 0) {
     let bought = 0;
     for (let k = 0; k < 50; k++) {

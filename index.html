@@ -46,8 +46,16 @@
       <g id="ast" role="button" tabindex="0" aria-label="Asteroid abbauen"><g id="astbody" shape-rendering="crispEdges"></g></g>
       <g id="ships"></g>
       <g id="fx"></g>
+      <g id="comet" visibility="hidden">
+        <line id="cbeam" stroke="#62e3d8" stroke-width="2.5" stroke-opacity=".6" stroke-dasharray="5 3" visibility="hidden"/>
+        <g id="cbody" role="button" tabindex="0" aria-label="Komet einfangen">
+          <circle r="18" fill="transparent"/><g id="ctail"></g>
+          <circle class="cglow" r="7" fill="#bff3ff" opacity=".35"/>
+          <rect x="-3" y="-3" width="6" height="6" fill="#fff"/><rect x="-3" y="-4.5" width="4.5" height="1.5" fill="#bff3ff"/><rect x="-4.5" y="-1.5" width="1.5" height="3" fill="#bff3ff"/>
+        </g>
+      </g>
     </svg>
-    <div class="astinfo"><b id="astname">Asteroid 1 · Gestein</b><div class="bar"><i id="astbar"></i></div><span id="astbonus"></span><small id="galrule"></small></div>
+    <div class="astinfo"><b id="astname">Asteroid 1 · Gestein</b><div class="bar"><i id="astbar"></i></div><span id="astbonus"></span><small id="galrule"></small><small id="boost"></small></div>
     <div class="hint" id="hint">Klicke auf den Asteroiden, um Erz abzubauen</div>
   </div>
   <div class="goal">

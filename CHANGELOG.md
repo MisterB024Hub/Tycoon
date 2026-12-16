@@ -2,6 +2,14 @@
 
 Neueste Version oben. Der Spielstand bleibt bei jedem Update erhalten.
 
+## Version 12 – Seltene Asteroiden und Kometen (16.12.2026)
+- Jeder Asteroid ab dem zweiten ist mit 10 % Chance selten („Goldader“ oder „Kristall-Riese“): leuchtet, hat mehr Erzadern und gibt den doppelten Asteroiden-Bonus
+- Ob ein Asteroid selten ist, steht pro Lauf fest (neu laden würfelt nicht neu)
+- Alle 3–6 Minuten fliegt ein Komet durch die Szene; anklicken bringt zufällig 60 s Ertrag sofort oder ×2 Ertrag für 30 s
+- Klickt niemand, holt die Station den Kometen nach etwa 9 s per Traktorstrahl – mit einem Viertel der Belohnung
+- Laufender Kometen-Schub wird in der Szene angezeigt; Kometen und seltene Asteroiden stehen in der Statistik bzw. beim Asteroiden
+- Simulation: aktiver Spieler fängt jeden Kometen, gelegentlicher Spieler bekommt ein Viertel (`KOMET=aus` schaltet sie ab)
+
 ## Version 11 – Galaxie-Wahl (16.12.2026)
 - Beim Prestige wählst du aus 3 zufälligen Galaxien; jede hat einen Vorteil und einen Nachteil für den nächsten Lauf
 - Erzreich: Klicks ×5, aber Gebäude −20 % Ertrag

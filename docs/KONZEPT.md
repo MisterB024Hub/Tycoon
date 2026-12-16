@@ -81,7 +81,11 @@ Fabrik-Aufbauspielen (Vorbild: Builderment), in denen man seine Produktion wachs
 **Abbau (vorhanden, wird ausgebaut)**
 - Pixel-Asteroid, Block für Block abgebaut; Sorten mit eigenen Farben.
 - Schiffe arbeiten durchgehend: Jedes Schiff lasert sofort den nächsten Block; drei Riss-Stufen und Glut zeigen, wie viel Ertrag bis zum Losbrechen fehlt; dann Abtransport zur Basis. Klicks nehmen keine Blöcke, an denen ein Schiff arbeitet.
-- Seltene Asteroiden und Kometen mit eigener Optik.
+- Seltene Asteroiden und Kometen mit eigener Optik (umgesetzt in Version 12):
+  - Seltene Asteroiden: 10 % Chance ab dem zweiten Asteroiden, „Goldader“ oder „Kristall-Riese“, leuchten, doppelter Asteroiden-Bonus.
+  - Kometen alle 3–6 min: anklicken = zufällig 60 s Ertrag oder ×2 Ertrag für 30 s; sonst fängt die Station
+    ihn per Traktorstrahl mit einem Viertel der Belohnung (Idle-Spieler gehen nicht leer aus).
+  - Balancing: erste Galaxie aktiv 15 min statt 17 (Untergrenze des Ziels), Staub am Ende etwa ×1,5–2, Lauflängen unverändert.
 
 **Die Basis wächst wie eine Fabrik (neu)**
 - Basis-Ansicht auf einem Raster, die mit jedem Gebäude Fläche dazugewinnt.
@@ -121,7 +125,7 @@ Die Erweiterungen von Zeitalter 1 sollen diese Phase füllen, bis die Singularit
 - [x] 2. Prestige-Anzeige: Bonus jetzt, Staub bei Prestige, Bonus danach
 - [x] 3. Galaxie-Wahl nach jedem Prestige
 - [ ] 4. Basis-Ansicht mit sichtbarer Produktionskette
-- [ ] 5. Seltene Asteroiden und Kometen
+- [x] 5. Seltene Asteroiden und Kometen
 - [ ] 6. Talentbaum mit Pfaden (Aktiv, Idle, Industrie)
 - [ ] 7. Expeditionen und Artefakte
 - [ ] 8. Herausforderungen
